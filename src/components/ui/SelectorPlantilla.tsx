@@ -168,6 +168,7 @@ export function SelectorPlantilla({
                   etiqueta={pedido.etiqueta}
                   plantillaId={plantilla.id}
                   yaAprobada={pedido.porOmision}
+                  formato={pedido.formato}
                   onValor={poner}
                 />
               );

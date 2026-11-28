@@ -251,3 +251,73 @@ test("── UNA DIRECCIÓN QUE NO ES DIRECCIÓN ──", async () => {
   assert.match(r.error, /Subir imagen/);
   assert.equal(loQueSeSubio().length, 0);
 });
+
+test("── UN PDF APROBADO EN META SE MANDA COMO DOCUMENTO, CON NOMBRE (28/11/2026) ──", async () => {
+  /*
+   * El comunicado de la escuela lleva un PDF arriba. Antes esto exigía una
+   * imagen y contestaba «Esa dirección no lleva a una imagen sino a
+   * application/pdf». Ahora se sube como PDF, se guarda una copia con nombre
+   * y el nombre sale de la plantilla.
+   */
+  mock.method(globalThis, "fetch", async () =>
+    new Response("%PDF-1.4", { status: 200, headers: { "content-type": "application/pdf" } }),
+  );
+
+  const sb = bajador({ data: null, error: null });
+  const r = await encabezadoParaMeta(sb, "https://scontent.test/comunicado.pdf", "plt-9", subidor, {
+    formato: "DOCUMENT",
+    plantilla: "1_comunicado__instituto_superior_les_arts_culinaires",
+  });
+
+  assert.equal(r.ok, true);
+  assert.equal(r.mime, "application/pdf");
+  assert.equal(r.nombre, "Comunicado instituto superior les arts culinaires.pdf");
+  assert.equal(loQueSeSubio()[0].mime, "application/pdf");
+  assert.equal(bajador.guardadas.length, 1);
+  assert.match(bajador.guardadas[0].ruta, /__Comunicado instituto superior les arts culinaires\.pdf$/);
+  assert.equal(bajador.guardadas[0].mime, "application/pdf");
+});
+
+test("── UN PDF SUBIDO CONSERVA SU NOMBRE ──", async () => {
+  const pdf = new Blob([new TextEncoder().encode("%PDF")], { type: "application/pdf" });
+  const sb = bajador({ data: pdf, error: null });
+  const r = await encabezadoParaMeta(
+    sb,
+    "subida:saliente/plantillas/plt-9/abc__Comunicado diciembre.pdf",
+    "plt-9",
+    subidor,
+    { formato: "DOCUMENT", plantilla: "x" },
+  );
+
+  assert.equal(r.ok, true);
+  assert.equal(r.nombre, "Comunicado diciembre.pdf");
+  assert.equal(loQueSeSubio()[0].mime, "application/pdf");
+  // Ya estaba en el bucket: no se guarda otra copia.
+  assert.equal(bajador.guardadas.length, 0);
+});
+
+test("── EN UNA PLANTILLA DE IMAGEN UN PDF SIGUE SIN VALER, Y AL REVÉS ──", async () => {
+  mock.method(globalThis, "fetch", async () =>
+    new Response("%PDF", { status: 200, headers: { "content-type": "application/pdf" } }),
+  );
+  const img = await encabezadoParaMeta(bajador({ data: null, error: null }), "https://x.test/a", "p", subidor);
+  assert.equal(img.ok, false);
+  assert.match(img.error, /no lleva a una imagen/);
+
+  mock.restoreAll();
+  mock.method(globalThis, "fetch", async () =>
+    new Response("<html>", { status: 200, headers: { "content-type": "text/html" } }),
+  );
+  const doc = await encabezadoParaMeta(bajador({ data: null, error: null }), "https://x.test/a", "p", subidor, {
+    formato: "DOCUMENT",
+  });
+  assert.equal(doc.ok, false);
+  assert.match(doc.error, /no lleva a un PDF/);
+  assert.equal(loQueSeSubio().length, 0);
+});
+
+test("── UNA IMAGEN NO LLEVA NOMBRE ──", async () => {
+  const r = await encabezadoParaMeta(bajador({ data: unPng(), error: null }), MARCADA, "workshop_es", subidor);
+  assert.equal(r.ok, true);
+  assert.equal(r.nombre, null);
+});

@@ -458,6 +458,20 @@ const servidor = http.createServer((req, res) => {
     return;
   }
 
+  /*
+   * Un PDF de muestra, como el del comunicado que la escuela aprobó el
+   * 28/11/2026 con un documento de encabezado. Meta lo sirve como
+   * `application/pdf` y así lo tiene que recibir el CRM.
+   */
+  if (req.method === "GET" && /^\/cdn\/[^?]*\.pdf/.test(req.url)) {
+    const pdf = Buffer.from(
+      "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+    );
+    res.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length });
+    res.end(pdf);
+    return;
+  }
+
   if (req.method === "GET" && req.url.startsWith("/cdn/")) {
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -485,10 +499,18 @@ const servidor = http.createServer((req, res) => {
    */
   if (req.method === "POST" && /^\/v[\d.]+\/\d+\/media/.test(req.url)) {
     let bytes = 0;
-    req.on("data", (t) => (bytes += t.length));
+    const trozos = [];
+    req.on("data", (t) => {
+      bytes += t.length;
+      trozos.push(t);
+    });
     req.on("end", () => {
       subidas += 1;
-      recibidos.push({ url: req.url, subida: { bytes } });
+      // El `type` del formulario: dice si se subió como imagen, video o PDF.
+      const crudo = Buffer.concat(trozos).toString("latin1");
+      const tipo = /name="type"\r?\n\r?\n([^\r\n]+)/.exec(crudo)?.[1] ?? null;
+      const archivo = /name="file"; filename="([^"]+)"/.exec(crudo)?.[1] ?? null;
+      recibidos.push({ url: req.url, subida: { bytes, tipo, archivo } });
       enUnRato(demoraMedia, () => {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ id: `media.FALSO.${subidas}` }));

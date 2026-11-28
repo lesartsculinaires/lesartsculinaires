@@ -647,7 +647,11 @@ export async function mandarTanda(
    * para obtener siempre lo mismo.
    */
   const laImagen = repartirValores(pide, valoresPara(valores, "Ejemplo")).archivoEncabezado;
-  const subida = await encabezadoParaMeta(supabase, laImagen, String(plantilla.id));
+  const subida = await encabezadoParaMeta(supabase, laImagen, String(plantilla.id), undefined, {
+    // Imagen, video o PDF: el 28/11/2026 se aprobó un comunicado con PDF.
+    formato: pide.encabezado?.formato,
+    plantilla: String(plantilla.nombre),
+  });
   if (!subida.ok) return { ...SIN_TANDA, ok: false, error: subida.error };
 
   for (const d of (pendientes ?? []) as unknown as Record<string, unknown>[]) {
@@ -676,7 +680,7 @@ export async function mandarTanda(
       String(plantilla.idioma ?? "es"),
       // Los valores de cada quien: el cuerpo lleva su nombre, el resto de las
       // piezas es igual para todos.
-      componentesPara(pide, { ...datos, idEncabezado: subida.id }),
+      componentesPara(pide, { ...datos, idEncabezado: subida.id, nombreArchivo: subida.nombre }),
       // Reintentar una falla pasajera de Meta cuesta hasta tres segundos:
       // sólo si todavía entran en la tanda.
       { reintentar: Date.now() - arranque < TOPE_MS - 3_500 },
@@ -709,7 +713,7 @@ export async function mandarTanda(
         d.cliente_id == null ? null : Number(d.cliente_id),
         // La imagen del encabezado, para que el hilo la muestre igual que
         // cuando se manda desde la conversación.
-        { ruta: subida.ruta, mime: subida.mime },
+        { ruta: subida.ruta, mime: subida.mime, nombre: subida.nombre },
       );
     } else {
       /*
@@ -931,7 +935,10 @@ async function dejarEnElHilo(
   /** Para que el hilo nazca de quien atiende ese lead. */
   clienteId: number | null,
   /** La imagen del encabezado, cuando la plantilla lleva una. */
-  imagen: { ruta: string | null; mime: string | null } = { ruta: null, mime: null },
+  imagen: { ruta: string | null; mime: string | null; nombre?: string | null } = {
+    ruta: null,
+    mime: null,
+  },
 ) {
   try {
     const numero = paraMeta(telefono);
@@ -950,6 +957,8 @@ async function dejarEnElHilo(
       enviado_por: usuarioId,
       media_ruta: imagen.ruta,
       media_mime: imagen.ruta ? imagen.mime : null,
+      // El nombre del PDF, para que el hilo lo muestre como le llegó a la persona.
+      ...(imagen.ruta && imagen.nombre ? { media_nombre: imagen.nombre } : {}),
     });
 
     // 23505: la tanda se reintentó y este mensaje ya estaba. No es un error.
