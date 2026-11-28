@@ -43,14 +43,47 @@ import { env } from "@/lib/marca/servidor";
 
 /** Lo que Meta acepta en el encabezado de una plantilla. */
 const IMAGENES = ["image/jpeg", "image/png"];
+const VIDEOS = ["video/mp4", "video/3gpp"];
+const PDF = "application/pdf";
 
 /** El tope de Meta para la imagen de un encabezado. */
 export const TOPE_ENCABEZADO_BYTES = 5 * 1024 * 1024;
 
+/**
+ * Qué se sube, según lo que llegó.
+ *
+ * Hasta el 28/11/2026 todo se subía como imagen, y un PDF terminaba anunciado
+ * como `image/jpeg`. Ahora el tipo decide la clase, el tope y el nombre.
+ * Los topes son los de Meta: imagen 5 MB, video 16 MB, documento 100 MB.
+ */
+function comoSeSube(mime: string): { tipo: string; tope: number; topeMb: number; cosa: string; archivo: string } {
+  if (mime === PDF) {
+    return { tipo: PDF, tope: 100 * 1024 * 1024, topeMb: 100, cosa: "el PDF", archivo: "encabezado.pdf" };
+  }
+  if (VIDEOS.includes(mime)) {
+    return {
+      tipo: mime,
+      tope: 16 * 1024 * 1024,
+      topeMb: 16,
+      cosa: "el video",
+      archivo: mime === "video/3gpp" ? "encabezado.3gp" : "encabezado.mp4",
+    };
+  }
+  const tipo = IMAGENES.includes(mime) ? mime : "image/jpeg";
+  return {
+    tipo,
+    tope: TOPE_ENCABEZADO_BYTES,
+    topeMb: 5,
+    cosa: "la imagen",
+    archivo: tipo === "image/png" ? "encabezado.png" : "encabezado.jpg",
+  };
+}
+
 export type Subida = { ok: true; id: string } | { ok: false; error: string };
 
 /**
- * Sube una imagen y devuelve el identificador con que Meta la conoce.
+ * Sube el archivo del encabezado —imagen, video o PDF— y devuelve el
+ * identificador con que Meta lo conoce.
  *
  * Nunca lanza: quien la llama está a punto de mandarle algo a un cliente y
  * necesita poder contarle a quien atiende qué pasó, no cortar con una
@@ -64,16 +97,16 @@ export async function subirImagenAMeta(bytes: ArrayBuffer, mime: string): Promis
     return { ok: false, error: "WhatsApp no está configurado en el servidor." };
   }
 
-  const tipo = IMAGENES.includes(mime) ? mime : "image/jpeg";
+  const { tipo, tope, topeMb, cosa, archivo } = comoSeSube(mime);
 
   if (bytes.byteLength === 0) {
-    return { ok: false, error: "La imagen del encabezado llegó vacía." };
+    return { ok: false, error: `${cap(cosa)} del encabezado llegó vacío${cosa === "la imagen" ? "a" : ""}.` };
   }
-  if (bytes.byteLength > TOPE_ENCABEZADO_BYTES) {
+  if (bytes.byteLength > tope) {
     const megas = (bytes.byteLength / 1024 / 1024).toFixed(1);
     return {
       ok: false,
-      error: `La imagen del encabezado pesa ${megas} MB y Meta acepta hasta 5.`,
+      error: `${cap(cosa)} del encabezado pesa ${megas} MB y Meta acepta hasta ${topeMb}.`,
     };
   }
 
@@ -88,11 +121,7 @@ export async function subirImagenAMeta(bytes: ArrayBuffer, mime: string): Promis
   const formulario = new FormData();
   formulario.append("messaging_product", "whatsapp");
   formulario.append("type", tipo);
-  formulario.append(
-    "file",
-    new Blob([bytes], { type: tipo }),
-    tipo === "image/png" ? "encabezado.png" : "encabezado.jpg",
-  );
+  formulario.append("file", new Blob([bytes], { type: tipo }), archivo);
 
   try {
     const r = await fetch(`${baseDeGraph()}/${VERSION_DE_GRAPH}/${numero}/media`, {
@@ -107,14 +136,19 @@ export async function subirImagenAMeta(bytes: ArrayBuffer, mime: string): Promis
 
     if (!r.ok || !cuerpo?.id) {
       const dice = cuerpo?.error?.message ?? `Meta contestó ${r.status}`;
-      return { ok: false, error: `No se pudo subirle la imagen a Meta: ${dice}` };
+      return { ok: false, error: `No se pudo subirle ${cosa} a Meta: ${dice}` };
     }
 
     return { ok: true, id: cuerpo.id };
   } catch (e) {
     return {
       ok: false,
-      error: `No se pudo subirle la imagen a Meta: ${e instanceof Error ? e.message : String(e)}`,
+      error: `No se pudo subirle ${cosa} a Meta: ${e instanceof Error ? e.message : String(e)}`,
     };
   }
 }
+
+/** El mismo subidor, con el nombre de lo que hace ahora. */
+export const subirArchivoAMeta = subirImagenAMeta;
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

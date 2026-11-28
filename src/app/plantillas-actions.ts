@@ -284,10 +284,13 @@ export async function enviarPlantillaAConversacion(
     supabase,
     datos.archivoEncabezado,
     plantillaId,
+    undefined,
+    // Imagen, video o PDF: el 28/11/2026 se aprobó un comunicado con PDF.
+    { formato: pide.encabezado?.formato, plantilla: String(plantilla.nombre) },
   );
   if (!laImagen.ok) return { ok: false, error: laImagen.error };
 
-  const paraMandar = { ...datos, idEncabezado: laImagen.id };
+  const paraMandar = { ...datos, idEncabezado: laImagen.id, nombreArchivo: laImagen.nombre };
 
   const envio = await enviarPlantilla(
     String(conv.telefono),
@@ -322,6 +325,8 @@ export async function enviarPlantillaAConversacion(
      */
     media_ruta: laImagen.ruta,
     media_mime: laImagen.ruta ? laImagen.mime : null,
+    // El nombre del PDF, para que el hilo lo muestre como le llegó a la persona.
+    ...(laImagen.ruta && laImagen.nombre ? { media_nombre: laImagen.nombre } : {}),
   });
 
   if (errGuardar) {

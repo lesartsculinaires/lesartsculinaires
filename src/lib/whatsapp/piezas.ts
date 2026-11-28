@@ -585,6 +585,11 @@ export interface Pedido {
   opcional: boolean;
   /** Lo que se va a mandar si se deja en blanco. Hoy, la imagen ya aprobada. */
   porOmision: string | null;
+  /**
+   * En el archivo del encabezado, de qué clase es: imagen, video o documento.
+   * La pantalla lo usa para pedir un PDF donde la plantilla lleva un PDF.
+   */
+  formato?: FormatoEncabezado;
 }
 
 export function pedidosDe(pide: QuePide): Pedido[] {
@@ -611,6 +616,7 @@ export function pedidosDe(pide: QuePide): Pedido[] {
       // ésa. La casilla queda por si se quiere mandar otra.
       opcional: pide.encabezado.imagenAprobada != null,
       porOmision: pide.encabezado.imagenAprobada,
+      formato: pide.encabezado.formato,
     });
   } else {
     for (const h of pide.encabezado?.huecos ?? []) {

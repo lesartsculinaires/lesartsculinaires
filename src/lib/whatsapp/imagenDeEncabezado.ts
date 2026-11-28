@@ -95,6 +95,112 @@ export const ACEPTA_ENCABEZADO = [...IMAGENES_DE_ENCABEZADO, ".jpg", ".jpeg", ".
 export const TOPE_ENCABEZADO_BYTES = 5 * 1024 * 1024;
 
 /** Marca una ruta del bucket como subida, para guardarla entre los valores. */
+/**
+ * Lo mismo para cada clase de encabezado de archivo.
+ *
+ * Una plantilla puede llevar arriba una imagen, un video o un documento (PDF).
+ * Las de imagen eran las únicas que había, y todo esto decía «imagen»; el
+ * 28/11/2026 la escuela aprobó un comunicado con un PDF arriba y el CRM lo
+ * rechazaba por no ser imagen. Lo que Meta acepta en cada caso:
+ *
+ *   IMAGE     JPG o PNG, hasta 5 MB.
+ *   VIDEO     MP4 o 3GP, hasta 16 MB.
+ *   DOCUMENT  PDF. Meta acepta hasta 100 MB, pero el bucket de WhatsApp
+ *             guarda hasta 20, así que el botón de subir corta ahí.
+ */
+export type ClaseDeEncabezado = "IMAGE" | "VIDEO" | "DOCUMENT";
+
+export interface ComoEsElEncabezado {
+  tipos: string[];
+  acepta: string;
+  topeBytes: number;
+  /** «la imagen», «el video», «el PDF». */
+  la: string;
+  /** «imagen», «video», «PDF». */
+  cosa: string;
+  /** «otra imagen», «otro video», «otro PDF». */
+  otra: string;
+  /** Cómo se llama el archivo cuando Meta no lo trae con nombre. */
+  extension: string;
+}
+
+export const ENCABEZADOS: Record<ClaseDeEncabezado, ComoEsElEncabezado> = {
+  IMAGE: {
+    tipos: ["image/jpeg", "image/png"],
+    acepta: ["image/jpeg", "image/png", ".jpg", ".jpeg", ".png"].join(","),
+    topeBytes: 5 * 1024 * 1024,
+    la: "la imagen",
+    cosa: "imagen",
+    otra: "otra imagen",
+    extension: "jpg",
+  },
+  VIDEO: {
+    tipos: ["video/mp4", "video/3gpp"],
+    acepta: ["video/mp4", "video/3gpp", ".mp4", ".3gp"].join(","),
+    topeBytes: 16 * 1024 * 1024,
+    la: "el video",
+    cosa: "video",
+    otra: "otro video",
+    extension: "mp4",
+  },
+  DOCUMENT: {
+    tipos: ["application/pdf"],
+    acepta: ["application/pdf", ".pdf"].join(","),
+    topeBytes: 20 * 1024 * 1024,
+    la: "el PDF",
+    cosa: "PDF",
+    otra: "otro PDF",
+    extension: "pdf",
+  },
+};
+
+/** La clase de encabezado, con imagen para lo que no se reconozca. */
+export const claseDeEncabezado = (formato: string | null | undefined): ClaseDeEncabezado =>
+  formato === "VIDEO" || formato === "DOCUMENT" ? formato : "IMAGE";
+
+/**
+ * El nombre con que se guarda un PDF subido, dentro de la ruta.
+ *
+ * En un documento el nombre SE VE: WhatsApp lo muestra debajo del PDF y es lo
+ * que la persona ve al descargarlo. Sin nombre llega como «Sin título». Se
+ * guarda pegado a la ruta —`<uuid>__Comunicado.pdf`— para que el servidor lo
+ * recupere al mandar sin otra tabla ni otra columna.
+ */
+export const SEPARADOR_DE_NOMBRE = "__";
+
+export const nombreParaRuta = (nombre: string): string =>
+  nombre
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9._ -]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+
+export const nombreDeLaRuta = (ruta: string | null | undefined): string | null => {
+  const ultimo = (ruta ?? "").split("/").pop() ?? "";
+  const i = ultimo.indexOf(SEPARADOR_DE_NOMBRE);
+  const nombre = i >= 0 ? ultimo.slice(i + SEPARADOR_DE_NOMBRE.length).trim() : "";
+  return nombre === "" ? null : nombre;
+};
+
+/**
+ * Un nombre de archivo decente a partir del nombre de la plantilla.
+ *
+ * `1_comunicado__instituto_superior_de_gastronoma_internacional_les_arts_culinaires`
+ * → «Comunicado instituto superior de gastronoma internacional les arts
+ * culinaires.pdf». Es para cuando el PDF sale del que Meta tiene aprobado, que
+ * no trae nombre propio.
+ */
+export const nombreDesdePlantilla = (plantilla: string, extension: string): string => {
+  const limpio = plantilla
+    .replace(/^\d+_+/, "")
+    .replace(/_+/g, " ")
+    .trim();
+  const base = limpio === "" ? "documento" : limpio.charAt(0).toUpperCase() + limpio.slice(1);
+  return `${base.slice(0, 80)}.${extension}`;
+};
+
 export const comoSubida = (ruta: string): string => `${MARCA_DE_SUBIDA}${ruta}`;
 
 /** ¿Este valor es una imagen que se subió, en vez de un enlace pegado? */
@@ -113,4 +219,8 @@ export const rutaDeSubida = (valor: string | null | undefined): string | null =>
  * valor, se muestra esto.
  */
 export const comoSeLlama = (valor: string): string =>
-  esSubida(valor) ? "la imagen subida" : valor;
+  esSubida(valor)
+    ? /\.pdf$/i.test(valor)
+      ? "el PDF subido"
+      : "la imagen subida"
+    : valor;

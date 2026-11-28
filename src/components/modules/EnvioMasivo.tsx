@@ -506,6 +506,7 @@ export function EnvioMasivo({
                               etiqueta={h.etiqueta}
                               plantillaId={plantilla.id}
                               yaAprobada={h.porOmision}
+                              formato={h.formato}
                               onValor={(nuevo) =>
                                 setValores((v) =>
                                   v.map((x, k) => (k === i ? { de: "texto", texto: nuevo } : x)),

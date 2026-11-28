@@ -5,12 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { BALDE_WHATSAPP } from "@/lib/whatsapp/adjuntos";
 import {
-  ACEPTA_ENCABEZADO,
-  IMAGENES_DE_ENCABEZADO,
-  TOPE_ENCABEZADO_BYTES,
+  ENCABEZADOS,
+  SEPARADOR_DE_NOMBRE,
   carpetaDePlantilla,
+  claseDeEncabezado,
   comoSubida,
   esSubida,
+  nombreDeLaRuta,
+  nombreParaRuta,
 } from "@/lib/whatsapp/imagenDeEncabezado";
 import { T } from "@/lib/theme";
 
@@ -82,6 +84,7 @@ export function ImagenDeEncabezado({
   etiqueta,
   plantillaId,
   yaAprobada = null,
+  formato,
   onValor,
 }: {
   /** Lo que hay puesto: una ruta marcada, un enlace, o vacío. */
@@ -105,8 +108,22 @@ export function ImagenDeEncabezado({
    * falta algo.
    */
   yaAprobada?: string | null;
+  /**
+   * Qué lleva la plantilla arriba: imagen (lo de siempre), video o PDF.
+   *
+   * Hasta el 28/11/2026 esto era sólo para imágenes: el comunicado con PDF que
+   * la escuela aprobó en Meta salía con una miniatura rota y, al mandar, «Esa
+   * dirección no lleva a una imagen sino a application/pdf».
+   */
+  formato?: string | null;
   onValor: (valor: string) => void;
 }) {
+  const clase = claseDeEncabezado(formato);
+  const conf = ENCABEZADOS[clase];
+  const esImagen = clase === "IMAGE";
+  /** «aprobada» / «aprobado», según sea la imagen o el PDF. */
+  const a = (raiz: string) => `${raiz}${esImagen ? "a" : "o"}`;
+
   const archivo = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -161,6 +178,8 @@ export function ImagenDeEncabezado({
         if (!vigente || !archivo) return;
 
         const ruta = `${carpeta}/${archivo.name}`;
+        // Un PDF lleva su nombre en la ruta: se muestra para saber cuál va.
+        if (!esImagen) setNombre(nombreDeLaRuta(ruta));
 
         /*
          * La miniatura se pide firmada porque el bucket es privado. Si no sale,
@@ -190,13 +209,26 @@ export function ImagenDeEncabezado({
   const subir = async (f: File) => {
     setAviso(null);
 
-    if (!IMAGENES_DE_ENCABEZADO.includes(f.type)) {
-      setAviso("En el encabezado de una plantilla, Meta sólo acepta JPG o PNG.");
+    // Algunos sistemas no le ponen tipo a un PDF: ahí vale la extensión.
+    const tipo = f.type || (/\.pdf$/i.test(f.name) ? "application/pdf" : "");
+    if (!conf.tipos.includes(tipo)) {
+      setAviso(
+        clase === "DOCUMENT"
+          ? "Esta plantilla lleva un PDF arriba: elegí un archivo PDF."
+          : clase === "VIDEO"
+            ? "En el encabezado de una plantilla, Meta sólo acepta video MP4 o 3GP."
+            : "En el encabezado de una plantilla, Meta sólo acepta JPG o PNG.",
+      );
       return;
     }
-    if (f.size > TOPE_ENCABEZADO_BYTES) {
+    if (f.size > conf.topeBytes) {
       const megas = (f.size / 1024 / 1024).toFixed(1);
-      setAviso(`La imagen pesa ${megas} MB y Meta acepta hasta 5. Probá con una más liviana.`);
+      const tope = Math.round(conf.topeBytes / 1024 / 1024);
+      setAviso(
+        esImagen
+          ? `La imagen pesa ${megas} MB y Meta acepta hasta ${tope}. Probá con una más liviana.`
+          : `${conf.la.charAt(0).toUpperCase()}${conf.la.slice(1)} pesa ${megas} MB y acá se aceptan hasta ${tope}. Probá con uno más liviano.`,
+      );
       return;
     }
 
@@ -207,21 +239,29 @@ export function ImagenDeEncabezado({
      * es lo que permite cambiarla sin pisar la de nadie: se agrega, y desde ahí
      * gana la más nueva.
      */
-    const ruta = `${carpetaDePlantilla(plantillaId)}/${crypto.randomUUID()}`;
+    /*
+     * Un PDF guarda su nombre pegado a la ruta: WhatsApp se lo muestra a la
+     * persona debajo del documento, y el servidor lo saca de ahí al mandar.
+     */
+    const conNombre =
+      clase === "DOCUMENT"
+        ? `${SEPARADOR_DE_NOMBRE}${nombreParaRuta(/\.pdf$/i.test(f.name) ? f.name : `${f.name}.pdf`)}`
+        : "";
+    const ruta = `${carpetaDePlantilla(plantillaId)}/${crypto.randomUUID()}${conNombre}`;
 
     setSubiendo(true);
     try {
       const { error } = await getBrowserClient()
         .storage.from(BALDE_WHATSAPP)
-        .upload(ruta, f, { contentType: f.type, upsert: false });
+        .upload(ruta, f, { contentType: tipo, upsert: false });
 
       if (error) {
         const dice = error.message;
         setAviso(
           /row-level security|Unauthorized|violates|403/i.test(dice)
-            ? "El servidor no deja subir la imagen. Falta correr la migración " +
+            ? `El servidor no deja subir ${conf.la}. Falta correr la migración ` +
               "20260921120000_adjuntos_grandes.sql en Supabase."
-            : `No se pudo subir la imagen: ${dice}`,
+            : `No se pudo subir ${conf.la}: ${dice}`,
         );
         return;
       }
@@ -232,7 +272,7 @@ export function ImagenDeEncabezado({
       setGuardada(null);
       onValor(comoSubida(ruta));
     } catch (e) {
-      setAviso(`No se pudo subir la imagen: ${e instanceof Error ? e.message : String(e)}`);
+      setAviso(`No se pudo subir ${conf.la}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSubiendo(false);
       // Para que elegir el MISMO archivo otra vez vuelva a disparar el cambio.
@@ -279,7 +319,7 @@ export function ImagenDeEncabezado({
       <input
         ref={archivo}
         type="file"
-        accept={ACEPTA_ENCABEZADO}
+        accept={conf.acepta}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void subir(f);
@@ -288,7 +328,7 @@ export function ImagenDeEncabezado({
       />
 
       <div style={CAJA}>
-        {miniatura && (
+        {miniatura && esImagen && (
           /*
             La miniatura no es adorno: la plantilla se manda a gente de verdad y
             el único momento para darse cuenta de que se eligió la imagen
@@ -310,9 +350,47 @@ export function ImagenDeEncabezado({
           />
         )}
 
+        {miniatura && !esImagen && (
+          /*
+            Un PDF o un video no se pueden dibujar en 34 px: como <img> salían
+            rotos. Va una ficha con la clase, que al tocarla abre el archivo en
+            otra pestaña para revisar que es el que va.
+          */
+          <a
+            href={miniatura}
+            target="_blank"
+            rel="noreferrer"
+            title={`Abrir ${conf.la}`}
+            data-ficha-encabezado={clase}
+            style={{
+              width: 34,
+              height: 34,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 1,
+              borderRadius: 5,
+              border: `1px solid ${clase === "DOCUMENT" ? "#E3B4AF" : T.border}`,
+              background: clase === "DOCUMENT" ? "#FCEDEB" : T.surface,
+              color: clase === "DOCUMENT" ? "#B3261E" : T.ink,
+              fontSize: 9,
+              fontWeight: 800,
+              letterSpacing: 0.3,
+              textDecoration: "none",
+              flexShrink: 0,
+            }}
+          >
+            <span style={{ fontSize: 14, lineHeight: 1 }}>{clase === "DOCUMENT" ? "📄" : "🎬"}</span>
+            {clase === "DOCUMENT" ? "PDF" : "VIDEO"}
+          </a>
+        )}
+
         {(vaLaDeMeta || vaLaGuardada) && (
           <span style={{ fontSize: 11.5, color: T.muted, lineHeight: 1.35 }}>
-            {vaLaGuardada ? "Va con la imagen guardada." : "Va con la imagen aprobada en Meta."}
+            {vaLaGuardada
+              ? `Va con ${conf.la} ${a("guardad")}.`
+              : `Va con ${conf.la} ${a("aprobad")} en Meta.`}
           </span>
         )}
 
@@ -325,10 +403,10 @@ export function ImagenDeEncabezado({
           {subiendo
             ? "Subiendo…"
             : hayImagen && !vaLaGuardada
-              ? "Cambiar imagen"
+              ? `Cambiar ${conf.cosa}`
               : vaLaDeMeta || vaLaGuardada
-                ? "Usar otra imagen"
-                : "Subir imagen"}
+                ? `Usar ${conf.otra}`
+                : `Subir ${conf.cosa}`}
         </button>
 
         {nombre && (
@@ -368,7 +446,7 @@ export function ImagenDeEncabezado({
           type="url"
           value={pegada ? valor : ""}
           onChange={(e) => onValor(e.target.value)}
-          placeholder="https://… (dirección de la imagen)"
+          placeholder={`https://… (dirección ${esImagen ? "de la imagen" : `del ${conf.cosa}`})`}
           aria-label={`${etiqueta} — dirección`}
           style={{
             display: "block",
