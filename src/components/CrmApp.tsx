@@ -724,6 +724,16 @@ export default function CrmApp({
       reglasDelInbox:
         rolId != null &&
         accesos.permisos.some((p) => p.rolId === rolId && p.modulo === "inbox.reglas" && p.ver),
+      /*
+       * «Copiar texto del CRM» (28/11/2026), estricta como la de arriba: sin
+       * fila no se copia. Los administradores sí, siempre. Con la casilla se
+       * quita el bloqueo de `SinCopiar` y del CSS (ver «puede-copiar» en
+       * globals.css).
+       */
+      copiar:
+        accesos.esAdmin ||
+        (rolId != null &&
+          accesos.permisos.some((p) => p.rolId === rolId && p.modulo === "copiar" && p.ver)),
     };
   }, [accesos]);
 
@@ -859,7 +869,7 @@ export default function CrmApp({
 
   return (
     <CatalogoProvider value={catalogo}>
-      <SinCopiar />
+      {!casillas.copiar && <SinCopiar />}
 
       {/*
         La llamada, encima de todo y fuera de cualquier pantalla.
@@ -908,7 +918,7 @@ export default function CrmApp({
       />
       {MODO_UNIFICADO && <FranjaDeMarca />}
       <div
-        className="lac"
+        className={casillas.copiar ? "lac puede-copiar" : "lac"}
         style={{ minHeight: "100vh", background: T.fondo, display: "flex" }}
       >
         {/*

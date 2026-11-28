@@ -159,6 +159,17 @@ body {
   -webkit-user-drag: element;
 }
 
+/*
+ * Los roles con «Copiar texto del CRM» marcado (28/11/2026): se puede
+ * seleccionar todo, como en cualquier página. Ver `casillas.copiar` en
+ * CrmApp, que además deja de montar `SinCopiar`.
+ */
+.lac.puede-copiar,
+.lac.puede-copiar * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* Texto seleccionado con el mouse: sólo queda en los campos. */
 .lac ::selection {
   background: var(--crm-resalte);

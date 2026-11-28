@@ -107,13 +107,29 @@ const SOLO_DIRECCION: Record<string, { acciones: Accion[]; porque: string }> = {
   },
 };
 
+/*
+ * Las filas que son una sola decisión de sí o no: sólo tienen «ver». Crear,
+ * editar y eliminar no significan nada ahí y se muestran como «—».
+ */
+const SOLO_VER: Record<string, string> = {
+  copiar:
+    "Es una sola decisión: si el rol puede seleccionar y copiar el contenido del CRM. " +
+    "Sin marcar, no se puede (los administradores siempre pueden). Pegar en los " +
+    "campos de texto funciona para todos.",
+};
+
 /** ¿Esta acción de este módulo es de dirección y no tiene casilla? */
 const soloDireccion = (clave: string, accion: Accion): boolean =>
   (SOLO_DIRECCION[clave]?.acciones ?? []).includes(accion);
 
+/** ¿Esta fila es de «sólo ver» y esta acción no aplica? */
+const sinAccion = (clave: string, accion: Accion): boolean => clave in SOLO_VER && accion !== "ver";
+
 /** Las acciones sin casilla de un módulo, para limpiarlas al guardar. */
 const apagadas = (clave: string): Partial<Record<Accion, false>> =>
-  Object.fromEntries((SOLO_DIRECCION[clave]?.acciones ?? []).map((a) => [a, false]));
+  Object.fromEntries(
+    [...(SOLO_DIRECCION[clave]?.acciones ?? []), ...(clave in SOLO_VER ? (["crear", "editar", "eliminar"] as Accion[]) : [])].map((a) => [a, false]),
+  );
 
 function aBorrador(permisos: readonly Permiso[], rolId: number, claves: string[]): Borrador {
   const out: Borrador = {};
@@ -1449,6 +1465,14 @@ export function UsuariosRoles({
                         // Sin casilla, y dicho en su celda: un hueco sin
                         // explicación se lee como que falta algo, no como que
                         // es así a propósito.
+                        if (sinAccion(m.clave, a)) {
+                          return (
+                            <td key={a} style={{ padding: "8px", textAlign: "center" }} title={SOLO_VER[m.clave]}>
+                              <span style={{ fontSize: 11, color: T.faint }}>—</span>
+                            </td>
+                          );
+                        }
+
                         if (soloDireccion(m.clave, a)) {
                           return (
                             <td
