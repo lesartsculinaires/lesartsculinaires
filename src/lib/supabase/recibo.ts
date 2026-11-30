@@ -61,6 +61,15 @@ export interface Recibo {
   valor: number | null;
   reserva: number | null;
   descuento: string | null;
+  /** La ficha que pidió académica el 30/11/2026. Nulos si no se cargaron. */
+  dui: string | null;
+  direccion: string | null;
+  metodoPago: string | null;
+  montoPago: number | null;
+  fechaPago: string | null;
+  solicita: string | null;
+  /** Por dónde llegó: el canal del lead («WhatsApp», «Instagram»…). */
+  canal: string | null;
   emitidoEn: string;
 }
 
@@ -147,6 +156,13 @@ export async function leerRecibo(token: string): Promise<ResultadoRecibo> {
       valor: fila.valor_oportunidad == null ? null : Number(fila.valor_oportunidad),
       reserva: fila.reserva == null ? null : Number(fila.reserva),
       descuento: texto(fila.descuento_promocion),
+      dui: texto(fila.dui),
+      direccion: texto(fila.direccion),
+      metodoPago: texto(fila.metodo_pago),
+      montoPago: fila.monto_pago == null ? null : Number(fila.monto_pago),
+      fechaPago: texto(fila.fecha_pago),
+      solicita: texto(fila.solicita),
+      canal: texto(fila.canal),
       emitidoEn: new Date().toISOString(),
     },
   };

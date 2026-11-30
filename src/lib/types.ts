@@ -335,6 +335,23 @@ export interface Oportunidad {
   cargo: string | null;
 
   /**
+   * Lo que pide la ficha del link de registro (30/11/2026).
+   *
+   * `dui` y `direccion` son de la persona —viven en `clientes`, como el
+   * teléfono—; los del pago son de esta inscripción. Todos nulos mientras no
+   * se haya corrido la migración: la vista vieja no los trae y la ficha tiene
+   * que seguir abriendo igual.
+   */
+  dui: string | null;
+  direccion: string | null;
+  metodoPago: string | null;
+  montoPago: number | null;
+  /** ISO, «2026-11-20». */
+  fechaPago: string | null;
+  /** Qué comprobante pide: «Factura consumidor final», «Crédito fiscal»… */
+  solicita: string | null;
+
+  /**
    * Cuándo entró la fila al sistema. Distinto de `fechaRegistro`, que es
    * cuando el lead llegó al negocio: una base histórica se sube hoy con
    * fechas de hace meses.
@@ -377,6 +394,10 @@ export interface OportunidadPatch {
   descuento_promocion?: string | null;
   horario?: string | null;
   correlativo?: string | null;
+  metodo_pago?: string | null;
+  monto_pago?: number | null;
+  fecha_pago?: string | null;
+  solicita?: string | null;
 }
 
 /**
@@ -397,6 +418,8 @@ export interface ClientePatch {
   responsable_correo?: string | null;
   empresa?: string | null;
   cargo?: string | null;
+  dui?: string | null;
+  direccion?: string | null;
 }
 
 /**

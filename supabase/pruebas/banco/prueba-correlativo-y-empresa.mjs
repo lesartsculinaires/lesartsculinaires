@@ -268,7 +268,7 @@ try {
      * agregue un campo arriba.
      */
     for (const [pista, valor] of [
-      ["El número de la escuela, si ya lo tiene", CORRELATIVO],
+      ["El número del instituto, si ya lo tiene", CORRELATIVO],
       ["Dónde trabaja, si trabaja", EMPRESA],
       ["Qué puesto ocupa", CARGO],
     ]) {

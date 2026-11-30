@@ -434,6 +434,7 @@ export const CAPITULOS: Capitulo[] = [
     consejos: [
       "Los datos del cliente (nombre, teléfono, correo) son de la persona: si los cambias, cambian en todas sus oportunidades.",
       "Si el alumno es menor de edad, la ficha pide un adulto responsable: llénalo antes de mandar el link de registro.",
+      "Antes de mandar el link de registro, completa DUI, dirección, horario, método de pago, monto y fecha de pago, y qué solicita (tipo de factura): es lo que lee académica para inscribir. El botón te avisa qué falta.",
       "Una nota corta después de cada contacto ahorra muchas preguntas después: quien tome el lead sabrá exactamente en qué va.",
     ],
     rapida: {

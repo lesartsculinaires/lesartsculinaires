@@ -58,28 +58,57 @@ function ReciboImpreso({ recibo: r }: { recibo: Recibo }) {
   // necesita para inscribir, no un adorno.
   const esMenor = r.edad != null && r.edad < 18;
 
+  /*
+   * El monto de este pago. Si ventas no lo cargó aparte, el de la venta
+   * cerrada: es lo que el link decía antes, y mejor eso que un hueco.
+   */
+  const monto = r.montoPago ?? r.valor;
+
+  /*
+   * El país va pegado a la dirección cuando lo hay (alumnos del extranjero).
+   * Se había pedido aparte porque «Extranjero» solo no distingue Guatemala de
+   * España; en la ficha nueva no tiene línea propia, así que viaja acá.
+   */
+  const direccion =
+    r.direccion && r.pais && !r.direccion.toLowerCase().includes(r.pais.toLowerCase())
+      ? `${r.direccion} (${r.pais})`
+      : (r.direccion ?? r.pais ?? "—");
+
   return (
     <main style={HOJA}>
       <Titulo>{MARCAS[marcaDelPedido()].rotulo}</Titulo>
       <p style={{ margin: "0 0 18px", textAlign: "center" }}>DETALLE DE INSCRIPCIÓN</p>
 
-      <Regla />
-      <Linea etiqueta="Código" valor={r.codigo} />
-      {/* El correlativo de la escuela va arriba del todo, junto al código del
-          CRM y antes que nada más: es el número con el que académica archiva y
-          cobra, así que es lo primero que busca quien abre esto. Sólo cuando lo
-          hay —una línea «Correlativo —» en cada recibo se vuelve invisible de
-          tanto repetirse, igual que pasaba con la reserva y el horario. */}
-      {r.correlativo && <Linea etiqueta="Correlativo" valor={r.correlativo} />}
-      <Linea etiqueta="Fecha" valor={fecha(r.fecha)} />
-      {r.asesor && <Linea etiqueta="Asesor" valor={r.asesor} />}
+      {/* La referencia: con qué se busca esta inscripción en el CRM y en el
+          archivo de la escuela, y qué programa es. Arriba y chica, para que lo
+          principal sea la ficha. */}
+      <p style={{ margin: "0 0 2px", fontSize: 12.5, color: "#555" }}>
+        {r.codigo}
+        {r.correlativo ? ` · Correlativo ${r.correlativo}` : ""}
+        {r.asesor ? ` · Asesor: ${r.asesor}` : ""}
+      </p>
+      {r.programa && (
+        <p style={{ margin: "0 0 2px", fontSize: 12.5, color: "#555" }}>Programa: {r.programa}</p>
+      )}
 
       <Regla />
-      <Bloque>ALUMNO</Bloque>
-      <Linea etiqueta="Nombre" valor={r.cliente} />
-      {r.telefono && <Linea etiqueta="Teléfono" valor={r.telefono} />}
-      {r.correo && <Linea etiqueta="Correo" valor={r.correo} />}
-      {r.edad != null && <Linea etiqueta="Edad" valor={`${r.edad} años`} />}
+      {/*
+        La ficha, en el orden que pidió académica el 30/11/2026. Todas las
+        líneas van siempre, aunque falte el dato: con «—» quien la lee ve qué
+        falta y lo pide, en vez de no darse cuenta de que no estaba.
+      */}
+      <Linea etiqueta="Alumno" valor={r.cliente || "—"} />
+      <Linea etiqueta="Contacto" valor={r.telefono ?? "—"} />
+      <Linea etiqueta="DUI" valor={r.dui ?? "—"} />
+      <Linea etiqueta="Correo" valor={r.correo ?? "—"} />
+      <Linea etiqueta="Dirección" valor={direccion} />
+      <Linea etiqueta="Horario" valor={r.horario ?? "—"} />
+      <Linea etiqueta="Método de pago" valor={r.metodoPago ?? "—"} />
+      <Linea etiqueta="Monto de pago" valor={dinero(monto)} />
+      <Linea etiqueta="Promoción" valor={r.descuento ?? "—"} />
+      <Linea etiqueta="Fecha de pago" valor={r.fechaPago ? fechaConGuiones(r.fechaPago) : "—"} />
+      <Linea etiqueta="Solicita" valor={r.solicita ?? "—"} />
+      <Linea etiqueta="Medio de inscripción" valor={r.canal ? r.canal.toUpperCase() : "—"} />
 
       {esMenor && (
         <>
@@ -88,41 +117,6 @@ function ReciboImpreso({ recibo: r }: { recibo: Recibo }) {
           <Linea etiqueta="Nombre" valor={r.responsableNombre ?? "— falta —"} />
           <Linea etiqueta="Celular" valor={r.responsableTelefono ?? "— falta —"} />
           <Linea etiqueta="Correo" valor={r.responsableCorreo ?? "— falta —"} />
-        </>
-      )}
-
-      <Regla />
-      <Bloque>PROGRAMA</Bloque>
-      <Linea etiqueta="Programa" valor={r.programa ?? "—"} />
-      {/* El horario sólo cuando lo hay. Una línea «Horario —» en cada recibo se
-          vuelve invisible de tanto repetirse, igual que pasaba con la reserva.
-          Cuando falta, quien lo lea nota el hueco y lo pregunta; cuando está,
-          es lo que se le prometió a esta persona y no lo que el programa diga
-          hoy. */}
-      {r.horario && <Linea etiqueta="Horario" valor={r.horario} />}
-      {r.territorio && <Linea etiqueta="Territorio" valor={r.territorio} />}
-      {/* El país va debajo del territorio y sólo cuando lo hay. «Territorio:
-          Extranjero» solo no le sirve a quien inscribe: no distingue a alguien
-          de Guatemala de alguien de España, y de eso dependen el trámite y los
-          papeles que hay que pedirle. */}
-      {r.pais && <Linea etiqueta="País" valor={r.pais} />}
-
-      <Regla />
-      <Bloque>MONTO</Bloque>
-      <Linea etiqueta="Valor" valor={dinero(r.valor)} />
-      {r.descuento && <Linea etiqueta="Descuento" valor={r.descuento} />}
-      {/* La reserva sólo aparece cuando la hay. Una línea «Reserva —» en cada
-          recibo se vuelve invisible de tanto repetirse, y justo cuando dijera
-          un monto nadie la miraría. */}
-      {r.reserva != null && r.reserva > 0 && (
-        <>
-          <Linea etiqueta="Reserva" valor={`${dinero(r.reserva)} ya pagados`} />
-          {/* Lo que hay que cobrar, hecha la resta. Es el número sobre el que
-              actúa quien recibe esto, y dejar la cuenta en manos de cada quien
-              es la forma más barata de cobrar de más. */}
-          {r.valor != null && (
-            <Linea etiqueta="Queda" valor={dinero(Math.max(r.valor - r.reserva, 0))} />
-          )}
         </>
       )}
 
@@ -176,7 +170,7 @@ function Bloque({ children }: { children: React.ReactNode }) {
 function Linea({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
     <p style={{ margin: "0 0 2px", display: "flex", gap: 10, flexWrap: "wrap" }}>
-      <span style={{ minWidth: 96, color: "#555" }}>{etiqueta}</span>
+      <span style={{ minWidth: 190, color: "#555" }}>{etiqueta}:</span>
       <span style={{ fontWeight: 600, wordBreak: "break-word" }}>{valor}</span>
     </p>
   );
@@ -200,10 +194,10 @@ function Aviso({ estado }: { estado: string }) {
   );
 }
 
-/** "2026-08-18" → "18/08/2026". Se parte el texto para no correr un día por la zona horaria. */
-function fecha(iso: string): string {
+/** "2026-11-20" → "20-11-2026", como lo escribe académica. Se parte el texto para no correr un día por la zona horaria. */
+function fechaConGuiones(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : iso;
 }
 
 function fechaHora(iso: string): string {

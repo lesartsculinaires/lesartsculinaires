@@ -117,6 +117,13 @@ const oMonto = (s: string): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
+/**
+ * Las opciones que se ofrecen con un clic en el pago del link de registro.
+ * Son sugerencias, no una lista cerrada: se puede escribir otra cosa.
+ */
+const METODOS_DE_PAGO = ["Link de pago", "Transferencia", "Depósito", "Efectivo", "Tarjeta (POS)"];
+const COMPROBANTES = ["Factura consumidor final", "Crédito fiscal", "No solicita factura"];
+
 export function ClienteDrawer({
   oportunidad: o,
   etiquetas,
@@ -367,6 +374,57 @@ export function ClienteDrawer({
         o.horarioPrograma ?? "Ej.: Sábados de 8:00 a 12:00, del 15/02 al 20/06",
       guardar: (v: string) => onEditar(o.id, { horario: oNull(v) }, { horario: oNull(v) }),
     },
+    /*
+     * ------------------------------------------------------------------------
+     * EL PAGO, PARA EL LINK DE REGISTRO (30/11/2026)
+     * ------------------------------------------------------------------------
+     *
+     * Académica pidió que el link traiga cómo, cuánto y cuándo paga, y qué
+     * comprobante quiere. Son de esta inscripción —la misma persona paga
+     * distinto cada programa—, por eso van acá y no con los datos del cliente.
+     * «Monto de pago» es el pago que se está registrando (una cuota, la
+     * matrícula); vacío, el link muestra la venta cerrada.
+     */
+    {
+      clave: "metodo_pago",
+      label: "Método de pago",
+      value: o.metodoPago ?? "",
+      tipo: "texto" as const,
+      requerido: false,
+      acentos: true,
+      placeholder: "Ej.: Link de pago",
+      guardar: (v: string) =>
+        onEditar(o.id, { metodo_pago: oNull(v) }, { metodoPago: oNull(v) }),
+    },
+    {
+      clave: "monto_pago",
+      label: "Monto de pago",
+      value: o.montoPago == null ? "" : String(o.montoPago),
+      tipo: "monto" as const,
+      requerido: false,
+      guardar: (v: string) =>
+        onEditar(o.id, { monto_pago: oMonto(v) }, { montoPago: oMonto(v) }),
+    },
+    {
+      clave: "fecha_pago",
+      label: "Fecha de pago",
+      value: o.fechaPago ?? "",
+      tipo: "fecha" as const,
+      requerido: false,
+      guardar: (v: string) =>
+        onEditar(o.id, { fecha_pago: oNull(v) }, { fechaPago: oNull(v) }),
+    },
+    {
+      clave: "solicita",
+      label: "Solicita",
+      value: o.solicita ?? "",
+      tipo: "texto" as const,
+      requerido: false,
+      acentos: true,
+      placeholder: "Ej.: Factura consumidor final",
+      guardar: (v: string) =>
+        onEditar(o.id, { solicita: oNull(v) }, { solicita: oNull(v) }),
+    },
   ];
 
   /** Fields stored on the shared client record. */
@@ -418,6 +476,32 @@ export function ClienteDrawer({
       requerido: false,
       guardar: (v: string) =>
         onEditarCliente(o.clienteId, { correo: oNull(v) }, { correo: oNull(v) }),
+    },
+    /*
+     * DUI y dirección (30/11/2026): los pide académica en el link de registro.
+     * Son de la persona, como el teléfono: corregirlos en una ficha los corrige
+     * en todos sus leads.
+     */
+    {
+      clave: "cliente_dui",
+      label: "DUI",
+      value: o.dui ?? "",
+      tipo: "texto" as const,
+      requerido: false,
+      placeholder: "00000000-0",
+      guardar: (v: string) =>
+        onEditarCliente(o.clienteId, { dui: oNull(v) }, { dui: oNull(v) }),
+    },
+    {
+      clave: "cliente_direccion",
+      label: "Dirección",
+      value: o.direccion ?? "",
+      tipo: "texto" as const,
+      requerido: false,
+      acentos: true,
+      placeholder: "Ej.: San Salvador",
+      guardar: (v: string) =>
+        onEditarCliente(o.clienteId, { direccion: oNull(v) }, { direccion: oNull(v) }),
     },
     /*
      * Dónde trabaja y de qué.
@@ -719,7 +803,18 @@ export function ClienteDrawer({
         // Cuenta lo que todavía no se guardó: quien acaba de escribir el
         // horario y no apretó Guardar no tiene por qué ver un aviso de que
         // falta.
-        faltaHorario={!valorVisible(pendientes, "horario", o.horario ?? "").trim()}
+        faltan={(
+          [
+            ["cliente_dui", "DUI", o.dui],
+            ["cliente_direccion", "dirección", o.direccion],
+            ["horario", "horario", o.horario],
+            ["metodo_pago", "método de pago", o.metodoPago],
+            ["fecha_pago", "fecha de pago", o.fechaPago],
+            ["solicita", "qué solicita", o.solicita],
+          ] as const
+        )
+          .filter(([clave, , valor]) => !valorVisible(pendientes, clave, valor ?? "").trim())
+          .map(([, nombre]) => nombre)}
       />
 
       <SectionLabel>Etapa del proceso</SectionLabel>
@@ -1084,6 +1179,18 @@ export function ClienteDrawer({
                         accent={accent}
                       />
                     )
+                  : f.clave === "metodo_pago" || f.clave === "solicita"
+                    ? (borrador, poner) => (
+                        <Sugerencias
+                          opciones={(f.clave === "metodo_pago" ? METODOS_DE_PAGO : COMPROBANTES).map(
+                            (texto) => ({ texto, veces: 0 }),
+                          )}
+                          valor={borrador}
+                          onElegir={poner}
+                          accent={accent}
+                          titulo="Opciones:"
+                        />
+                      )
                   : f.clave === "horario" && o.horarioPrograma
                     ? (borrador, poner) => (
                         <Sugerencias

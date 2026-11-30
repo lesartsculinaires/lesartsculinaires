@@ -109,6 +109,15 @@ function toOportunidad(r: Row): Oportunidad {
     empresa: r.empresa ? str(r.empresa) : null,
     cargo: r.cargo ? str(r.cargo) : null,
 
+    // La ficha del link de registro. Nulos mientras no se haya corrido la
+    // migración del 30/11/2026: la vista vieja no los trae.
+    dui: r.dui ? str(r.dui) : null,
+    direccion: r.direccion ? str(r.direccion) : null,
+    metodoPago: r.metodo_pago ? str(r.metodo_pago) : null,
+    montoPago: numOrNull(r.monto_pago),
+    fechaPago: r.fecha_pago ? str(r.fecha_pago).slice(0, 10) : null,
+    solicita: r.solicita ? str(r.solicita) : null,
+
     // Vienen en null mientras no se haya corrido la migración de bases: la
     // vista vieja no las trae y la app tiene que seguir funcionando igual.
     creadoEn: r.created_at ? str(r.created_at) : null,

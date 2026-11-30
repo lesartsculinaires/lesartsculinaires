@@ -161,8 +161,7 @@ await foto("1-ficha");
   es("está el campo del horario", texto.includes("Horario del diplomado"), true);
   es(
     "y avisa que falta, antes de mandar el link",
-    texto.includes("no tiene cargado el horario del diplomado") ||
-      texto.includes("no tiene cargado el"),
+    /A este lead le falta:[^.]*horario/.test(texto),
     true,
   );
 }
@@ -248,7 +247,9 @@ console.log("\n── y sale en el link de registro ──");
    * distingue a alguien de Guatemala de alguien de España, y de eso dependen
    * el trámite y los papeles que hay que pedirle.
    */
-  es("Y DICE DE QUÉ PAÍS ES", texto.includes("País") && texto.includes("Guatemala"), true);
+  // Desde el 30/11/2026 el país va dentro de «Dirección» (la ficha nueva no
+  // tiene línea propia para él).
+  es("Y DICE DE QUÉ PAÍS ES", texto.includes("Dirección") && texto.includes("Guatemala"), true);
   await recibo.close();
 }
 
