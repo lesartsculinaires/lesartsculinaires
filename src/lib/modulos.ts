@@ -57,6 +57,13 @@ export const MOD_USUARIOS = "Usuarios y Roles";
  */
 export const MOD_CANALES = "Canales";
 
+/**
+ * Llenado del Tablero (02/12/2026): quién llenó qué en el Tablero Comercial,
+ * día por día y en las dos marcas. Sólo administradores: no pasa por el
+ * catálogo de permisos, igual que Usuarios y Roles. Va pegado al Tablero.
+ */
+export const MOD_LLENADO = "Llenado del Tablero";
+
 /** La forma mínima que hace falta de un permiso guardado. */
 export interface PermisoDeModulo {
   rolId: number;
