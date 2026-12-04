@@ -351,6 +351,8 @@ export async function enviarPlantillaAConversacion(
       ultimo_texto: texto.slice(0, 200),
       ...(sube ? { ultimo_mensaje_en: new Date().toISOString() } : {}),
       sin_leer: 0,
+      // Contestar es atenderlo: se apaga también la marca «pendiente».
+      no_leida: false,
     })
     .eq("id", conversacionId);
 

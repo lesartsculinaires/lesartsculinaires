@@ -1069,11 +1069,21 @@ export function Inbox({
   refrescarRef.current = onRefrescar;
   const idActual = actual?.id ?? null;
   const sinLeerActual = actual?.sinLeer ?? 0;
+  /*
+   * También con la marca «pendiente» y el contador en cero (04/12/2026).
+   *
+   * Pasa cuando se le manda algo al cliente después de marcarla —un masivo,
+   * por ejemplo—: el envío pone `sin_leer` en cero y la marca queda. Mirando
+   * sólo el contador, abrir el hilo ya no la apagaba y la pastilla quedaba
+   * para siempre. Marcarla con el hilo abierto no se anula: el menú lo
+   * cierra antes de marcar (ver `AccionesDelHilo`).
+   */
+  const pendienteActual = actual?.noLeida ?? false;
   useEffect(() => {
-    if (idActual != null && sinLeerActual > 0) {
+    if (idActual != null && (sinLeerActual > 0 || pendienteActual)) {
       void marcarLeida(idActual).then(() => refrescarRef.current(idActual));
     }
-  }, [idActual, sinLeerActual]);
+  }, [idActual, sinLeerActual, pendienteActual]);
 
   /*
    * Al cambiar de conversación se limpia el aviso y la nota interna.

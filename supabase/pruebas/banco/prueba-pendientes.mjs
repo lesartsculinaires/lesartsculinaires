@@ -162,7 +162,7 @@ const galleta =
   ).toString("base64");
 
 const nav = await chromium.launch({
-  executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
+  executablePath: "/opt/pw-browsers/chromium",
 });
 const ctx = await nav.newContext({ viewport: { width: 1500, height: 1050 } });
 await ctx.addCookies([
@@ -237,6 +237,28 @@ console.log("\n── 4. Y SE PUEDE VOLVER ──");
   await p.getByRole("button", { name: "Activas", exact: true }).click();
   await p.waitForTimeout(1200);
   es("«Activas» vuelve a mostrar el que está al día", await enLaLista(AL_DIA), 1);
+}
+
+/*
+ * 04/12/2026: la marca con el contador en cero —lo que deja un masivo mandado
+ * después de marcarla— no se apagaba al abrir el hilo, porque abrirlo sólo
+ * miraba el contador. El hilo «marcado» de esta prueba es justo ese caso.
+ */
+console.log("\n── 5. ABRIRLO APAGA LA MARCA, AUNQUE EL CONTADOR ESTÉ EN CERO ──");
+{
+  await p.getByText(MARCADA, { exact: false }).first().click();
+  await p.waitForTimeout(2500);
+  es(
+    "la marca quedó apagada en la base",
+    sql(`select no_leida from public.conversaciones where telefono = '${TELS[1]}';`),
+    "f",
+  );
+  es(
+    "y la pestaña ya no lo cuenta: queda 1, el sin leer",
+    /\b1\b/.test((await p.getByRole("button", { name: /^Pendientes/ }).first().innerText()).replace(/\s+/g, " ")),
+    true,
+  );
+  await foto("3-abierto");
 }
 
 await nav.close();

@@ -66,6 +66,8 @@ export async function responder(
       ultimo_texto: cuerpo.slice(0, 200),
       ultimo_mensaje_en: new Date().toISOString(),
       sin_leer: 0,
+      // Contestar es atenderlo: se apaga también la marca «pendiente».
+      no_leida: false,
     })
     .eq("id", conversacionId);
 
