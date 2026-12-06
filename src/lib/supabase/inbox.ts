@@ -192,11 +192,37 @@ export async function fetchInbox(
   // Las etiquetas puestas, agrupadas por conversación. Si falta la migración
   // se sigue sin ellas: la bandeja funciona igual, sólo que sin etiquetas.
   const etiquetasPorConv = new Map<number, number[]>();
+  /*
+   * ==========================================================================
+   * SIN LA LISTA DE IDS EN LA DIRECCIÓN CUANDO SE TRAE LA BANDEJA ENTERA
+   * ==========================================================================
+   *
+   * El 06/12/2026 a las 9:55 a. m. la bandeja de LAC quedó en blanco para
+   * todas: con 3.688 chats, `in.(1162,3715,…)` armaba una dirección de más de
+   * veinte mil caracteres y Supabase la rechazaba con un 400. El error de los
+   * mensajes vaciaba la bandeja entera.
+   *
+   * Con la bandeja entera los ids no filtran nada —son todos los chats que la
+   * persona puede ver, y las políticas de la base ya hacen ese corte—, así que
+   * se piden sin lista. Con `soloIds` (refrescar uno o pocos hilos) la lista es
+   * corta y se sigue mandando.
+   */
   if (ids.length) {
-    const { data: puestas } = await supabase
-      .from("conversacion_etiquetas")
-      .select("conversacion_id, etiqueta_id")
-      .in("conversacion_id", ids);
+    const { data: puestas } = soloIds
+      ? await supabase
+          .from("conversacion_etiquetas")
+          .select("conversacion_id, etiqueta_id")
+          .in("conversacion_id", ids)
+      : await traerTodo<Fila>(
+          () =>
+            supabase
+              .from("conversacion_etiquetas")
+              .select("conversacion_id, etiqueta_id")
+              .order("conversacion_id", { ascending: true })
+              .order("etiqueta_id", { ascending: true }) as unknown as {
+              range(desde: number, hasta: number): PromiseLike<{ data: Fila[] | null; error: unknown }>;
+            },
+        );
 
     for (const p of (puestas ?? []) as Fila[]) {
       const conv = Number(p.conversacion_id);
@@ -216,16 +242,17 @@ export async function fetchInbox(
      * servidor rechaza antes de mirarla. Anidado va por la clave foránea y no
      * cuesta una consulta más.
      */
-    const traer = (conMedia: boolean, conReacciones: boolean, conOrigen = true) =>
-      supabase
+    const traer = (conMedia: boolean, conReacciones: boolean, conOrigen = true) => {
+      const base = supabase
         .from("mensajes")
         .select(
           "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id" +
             (conOrigen ? ", origen" : "") +
             (conMedia ? ", media_ruta, media_mime, media_nombre, media_error" : "") +
             (conReacciones ? ", reacciones(emoji, direccion)" : ""),
-        )
-        .in("conversacion_id", ids)
+        );
+      // Sin la lista con la bandeja entera: ver arriba, en las etiquetas.
+      return (soloIds ? base.in("conversacion_id", ids) : base)
         /*
          * Los más NUEVOS, y no los más viejos.
          *
@@ -265,6 +292,7 @@ export async function fetchInbox(
          */
         .order("creado_en", { ascending: false })
         .limit(POR_TANDA);
+    };
 
     let { data: msgs, error: errMsg } = await traer(true, true);
 
