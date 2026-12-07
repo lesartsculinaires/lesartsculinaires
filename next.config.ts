@@ -28,9 +28,20 @@ import type { NextConfig } from "next";
  * a ningún lado y no deja reconstruir la original. Si alguien la define a mano
  * en NEXT_SERVER_ACTIONS_ENCRYPTION_KEY, manda ésa.
  */
-if (!process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+/*
+ * En crm-peñagroup las llaves van con prefijo (`LAC_…`, `HC_…`, ver
+ * `env()` en `@/lib/marca/servidor`) y no hay SUPABASE_SERVICE_ROLE_KEY a
+ * secas. Sin esta segunda opción, cada despliegue de peñagroup sacaba una
+ * llave al azar, las acciones cambiaban de número y toda pestaña abierta
+ * dejaba de poder guardar o mandar —«Failed to find Server Action», 404—.
+ * Pasó el 04/12 y el 06/12/2026: plantillas que no salían y chats que se
+ * cerraban, con toda la pinta de una falla de internet.
+ */
+const llaveDeServicio =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.LAC_SUPABASE_SERVICE_ROLE_KEY;
+if (!process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY && llaveDeServicio) {
   process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY = createHash("sha256")
-    .update(`lac-crm:acciones-del-servidor:${process.env.SUPABASE_SERVICE_ROLE_KEY}`)
+    .update(`lac-crm:acciones-del-servidor:${llaveDeServicio}`)
     .digest("base64");
 }
 

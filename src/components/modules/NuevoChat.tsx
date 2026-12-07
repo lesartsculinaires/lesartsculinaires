@@ -179,7 +179,10 @@ export function NuevoChat({
       onAbierta(conversacionId);
       return;
     }
-    const envio = await enviarPlantillaAConversacion(conversacionId, plantilla.id, valores);
+    // Ver `MandarPlantilla`: una acción que no responde no puede dejar todo trabado.
+    const envio = await enviarPlantillaAConversacion(conversacionId, plantilla.id, valores).catch(
+      () => ({ ok: false, error: t("No se pudo hablar con el servidor. Si se publicó una versión nueva del CRM, recargá la página (lo escrito queda guardado) y volvé a mandarla.") }),
+    );
     if (!envio.ok) {
       setAbiertaConError(conversacionId);
       setError(envio.error ?? "No se pudo mandar la plantilla.");
@@ -192,7 +195,11 @@ export function NuevoChat({
     if (!elegido) return;
     setAbriendo(true);
     setError(null);
-    const r = await abrirChat(elegido.clienteId, numero);
+    const r = await abrirChat(elegido.clienteId, numero).catch(() => ({
+      ok: false,
+      error: t("No se pudo hablar con el servidor. Si se publicó una versión nueva del CRM, recargá la página y volvé a intentarlo."),
+      conversacionId: null,
+    }));
     if (!r.ok || r.conversacionId == null) {
       setAbriendo(false);
       setError(r.error ?? "No se pudo abrir el chat.");

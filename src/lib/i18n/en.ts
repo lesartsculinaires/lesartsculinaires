@@ -385,6 +385,10 @@ export const EN: Record<string, string> = {
   desconectada: "disconnected",
   "Conectar Instagram": "Connect Instagram",
   "Conectar Facebook": "Connect Facebook",
+  "No se pudo hablar con el servidor. Si se publicó una versión nueva del CRM, recargá la página (lo escrito queda guardado) y volvé a mandarla.":
+    "Couldn't reach the server. If a new CRM version was published, reload the page (your text is kept) and send it again.",
+  "No se pudo hablar con el servidor. Si se publicó una versión nueva del CRM, recargá la página y volvé a intentarlo.":
+    "Couldn't reach the server. If a new CRM version was published, reload the page and try again.",
   "Para poder conectar falta": "To connect, the following is missing",
   "en el servidor.": "on the server.",
   "Se abre Facebook para elegir la Página y la cuenta de Instagram. Hay que ser administrador de esa Página; el CRM no puede conectar una cuenta ajena.":

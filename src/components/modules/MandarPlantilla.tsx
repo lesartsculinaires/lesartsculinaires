@@ -46,7 +46,14 @@ export function MandarPlantilla({
     if (!plantilla) return;
     setEnviando(true);
     setError(null);
-    const r = await enviarPlantillaAConversacion(conversacionId, plantilla.id, valores);
+    /*
+     * Si la acción no responde —una versión nueva publicada con la pestaña
+     * abierta, o la red— la promesa se rechaza. Sin el `catch` el botón
+     * quedaba en «Enviando…» para siempre y nadie sabía qué había pasado.
+     */
+    const r = await enviarPlantillaAConversacion(conversacionId, plantilla.id, valores).catch(
+      () => ({ ok: false, error: t("No se pudo hablar con el servidor. Si se publicó una versión nueva del CRM, recargá la página (lo escrito queda guardado) y volvé a mandarla.") }),
+    );
     setEnviando(false);
     if (!r.ok) {
       setError(r.error);
