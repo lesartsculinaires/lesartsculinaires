@@ -319,14 +319,41 @@ try {
     true,
   );
 
+  // Meta lento a propósito: tres mensajes de 2,5 s dan tiempo de irse a otro
+  // módulo con el envío a la mitad.
+  execSync(
+    `curl -s -X POST http://127.0.0.1:${PUERTO_META}/__lento -H 'content-type: application/json' -d '{"mensaje": 5000, "media": 0}' > /dev/null`,
+    { shell: "/bin/bash" },
+  );
   await p.getByRole("button", { name: /^Mandar a 3$/ }).click();
-  await p.waitForTimeout(8000);
+
+  await p.waitForTimeout(1200);
+  es("LA VENTANA SE CIERRA AL TOQUE", await p.locator('[role="dialog"]').count(), 0);
+  es("con el envío todavía en curso", await p.locator('[data-estado-envio="mandando"]').count(), 1);
+  await p.locator('aside button[data-mod="Envíos"]').click();
+  const suBarra = p.locator("button", { hasText: CAMPANA }).locator("[data-progreso-envio]");
+  await suBarra.waitFor({ timeout: 15000 });
+  es("EN ENVÍOS SE VE LA BARRA, EN SEGUNDO PLANO", /Enviando en segundo plano/.test(await suBarra.innerText()), true);
+  await foto("3-a-medias");
+  await p.locator('[data-estado-envio="terminado"]').waitFor({ timeout: 40000 });
+  execSync(
+    `curl -s -X POST http://127.0.0.1:${PUERTO_META}/__lento -H 'content-type: application/json' -d '{"mensaje": 0, "media": 0}' > /dev/null`,
+    { shell: "/bin/bash" },
+  );
+
+  /*
+   * En segundo plano (08/12/2026): la ventana se cierra enseguida y la barra
+   * queda abajo a la derecha hasta que termina.
+   */
+  es("la barra flotante sigue a la vista", await p.locator("[data-envio-flotante]").count(), 1);
+  await p.locator('[data-estado-envio="terminado"]').waitFor({ timeout: 30000 });
   await foto("3-mandado");
 
   {
-    const t = await texto();
-    es("LOS TRES SALIERON", /3 enviados/.test(t), true);
+    const t = (await p.locator("[data-envio-flotante]").innerText()).replace(/\s+/g, " ");
+    es("LOS TRES SALIERON", /3 mensajes enviados/.test(t), true);
     es("y ninguno falló", /[1-9]\d* no llegaron/.test(t), false);
+    es("la barra dice 3 de 3", /3 de 3/.test(t), true);
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -438,10 +465,7 @@ try {
   // ══════════════════════════════════════════════════════════════════════
   console.log("\n── 4. SE VE EN LA BANDEJA, COMO UN CHAT MÁS ──");
   // ══════════════════════════════════════════════════════════════════════
-  // La ventana del envío queda abierta al terminar —muestra el resumen— y su
-  // fondo tapa la barra de módulos. Se cierra como lo haría una persona.
-  await p.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await p.waitForTimeout(1500);
+  // La ventana del envío ya se cerró sola al mandar (segundo plano, 08/12/2026).
 
   await p.locator('aside button[data-mod="Inbox"]').click();
   await p.waitForTimeout(2600);

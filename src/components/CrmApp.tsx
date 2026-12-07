@@ -14,6 +14,7 @@ import { Equipos } from "@/components/modules/Equipos";
 import { Formularios } from "@/components/modules/Formularios";
 import { LlenadoTablero } from "@/components/modules/LlenadoTablero";
 import { ConsumoCostos } from "@/components/modules/ConsumoCostos";
+import { EnviosEnSegundoPlano } from "@/components/envios/EnviosEnSegundoPlano";
 import { Canales } from "@/components/modules/Canales";
 import { Envios } from "@/components/modules/Envios";
 import { Inbox } from "@/components/modules/Inbox";
@@ -874,6 +875,8 @@ export default function CrmApp({
 
   return (
     <CatalogoProvider value={catalogo}>
+      {/* Los envíos masivos siguen mientras se trabaja en cualquier módulo (08/12/2026). */}
+      <EnviosEnSegundoPlano onVerEnvios={() => actions.setMod("Envíos")}>
       {!casillas.copiar && <SinCopiar />}
 
       {/*
@@ -1553,6 +1556,7 @@ export default function CrmApp({
           )}
         </main>
       </div>
+      </EnviosEnSegundoPlano>
     </CatalogoProvider>
   );
 }

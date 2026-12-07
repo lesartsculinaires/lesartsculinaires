@@ -311,8 +311,8 @@ console.log("\n── se manda; acá no hay Meta y tiene que decirlo ──");
 
 console.log("\n── y aparece en el módulo de Envíos ──");
 {
-  await p.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await p.waitForTimeout(1500);
+  // La ventana se cerró sola al mandar: el envío corre en segundo plano.
+  es("la ventana ya no está", await p.locator('[role="dialog"]').count(), 0);
   await p.locator('aside button[data-mod^="Env"]').click();
   await p.waitForTimeout(2500);
   await foto("7-envios");

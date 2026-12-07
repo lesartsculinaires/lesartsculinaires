@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { cancelarEnvio, reanudarTanda } from "@/app/envios-actions";
+import { BarraDeEnvio, useEnviosEnSegundoPlanoSiHay } from "@/components/envios/EnviosEnSegundoPlano";
 import { T } from "@/lib/theme";
 import { comoSeLlama } from "@/lib/envios";
 import { conValores } from "@/lib/whatsapp/huecos";
@@ -53,6 +54,23 @@ export function Envios({
   onRefrescar: () => void;
 }) {
   const [abierto, setAbierto] = useState<number | null>(null);
+  const segundoPlano = useEnviosEnSegundoPlanoSiHay();
+
+  /*
+   * Mientras haya una campaña mandándose —en esta pestaña o en otra
+   * computadora— la lista se refresca sola cada cinco segundos, para que la
+   * barra avance sin tocar nada.
+   */
+  const hayEnCurso =
+    envios.some((e) => e.estado === "enviando" && e.pendientes > 0) ||
+    (segundoPlano?.envios.some((x) => x.estado === "mandando") ?? false);
+  const refrescar = useRef(onRefrescar);
+  refrescar.current = onRefrescar;
+  useEffect(() => {
+    if (!hayEnCurso) return;
+    const reloj = window.setInterval(() => refrescar.current(), 5000);
+    return () => window.clearInterval(reloj);
+  }, [hayEnCurso]);
 
   if (faltaMigracion) {
     return (
@@ -118,6 +136,9 @@ function Tarjeta({
   const [siguiendo, setSiguiendo] = useState<{ hechos: number; fallidos: number } | null>(null);
   const [resultado, setResultado] = useState<string | null>(null);
   const corriendo = useRef(false);
+  const segundoPlano = useEnviosEnSegundoPlanoSiHay();
+  const vivo = segundoPlano?.enCurso(e.id) ?? null;
+  const mandandoAca = vivo?.estado === "mandando";
 
   /** De los que recibieron, cuántos contestaron. */
   const tasa = useMemo(() => {
@@ -155,6 +176,17 @@ function Tarjeta({
    * otro texto, del que se aprobó cuando se armó la campaña.
    */
   const seguir = async () => {
+    // En segundo plano, igual que al lanzar la campaña (08/12/2026).
+    if (segundoPlano) {
+      segundoPlano.lanzar({
+        envioId: e.id,
+        nombre: e.nombre,
+        total: e.pendientes,
+        paso: () => reanudarTanda(e.id),
+        alTerminar: onRefrescar,
+      });
+      return;
+    }
     if (corriendo.current) return;
     corriendo.current = true;
     setResultado(null);
@@ -277,6 +309,30 @@ function Tarjeta({
           {e.fallidos > 0 && <Dato n={e.fallidos} que="no llegaron" malo />}
           {enCurso && <Dato n={e.pendientes} que="por salir" />}
         </span>
+        {/*
+          La barra del envío en curso (08/12/2026), la misma que queda abajo a
+          la derecha. Con el envío corriendo en esta pestaña usa su cuenta en
+          vivo; si no —otra pestaña, otra computadora— la de la base.
+        */}
+        {(enCurso || mandandoAca) && (
+          <span data-progreso-envio={e.id} style={{ display: "block", marginTop: 9 }}>
+            {mandandoAca && vivo ? (
+              <>
+                <BarraDeEnvio hechos={vivo.hechos} fallidos={vivo.fallidos} total={vivo.total} color={accent} />
+                <span style={{ display: "block", marginTop: 4, fontSize: 11.5, color: T.muted }}>
+                  Enviando en segundo plano: {vivo.hechos + vivo.fallidos} de {vivo.total}
+                </span>
+              </>
+            ) : (
+              <>
+                <BarraDeEnvio hechos={e.total - e.pendientes - e.fallidos - e.omitidos} fallidos={e.fallidos} total={e.total - e.omitidos} color={accent} />
+                <span style={{ display: "block", marginTop: 4, fontSize: 11.5, color: T.muted }}>
+                  {e.total - e.pendientes - e.omitidos} de {e.total - e.omitidos} procesados · faltan {e.pendientes}
+                </span>
+              </>
+            )}
+          </span>
+        )}
       </button>
 
       {abierto && (
@@ -336,7 +392,7 @@ function Tarjeta({
                 type="button"
                 data-seguir-envio={e.id}
                 onClick={() => void seguir()}
-                disabled={siguiendo != null || cancelando}
+                disabled={siguiendo != null || mandandoAca || cancelando}
                 style={{
                   height: 30,
                   padding: "0 12px",
@@ -344,14 +400,16 @@ function Tarjeta({
                   fontWeight: 600,
                   borderRadius: 6,
                   border: `1px solid ${accent}`,
-                  background: siguiendo != null ? T.surface : accent,
-                  color: siguiendo != null ? T.muted : "#fff",
-                  cursor: siguiendo != null ? "wait" : "pointer",
+                  background: siguiendo != null || mandandoAca ? T.surface : accent,
+                  color: siguiendo != null || mandandoAca ? T.muted : "#fff",
+                  cursor: siguiendo != null || mandandoAca ? "wait" : "pointer",
                 }}
               >
-                {siguiendo != null
-                  ? `Mandando… ${siguiendo.hechos} de ${e.pendientes}`
-                  : `Seguir mandando: faltan ${e.pendientes}`}
+                {mandandoAca
+                  ? "Enviando en segundo plano…"
+                  : siguiendo != null
+                    ? `Mandando… ${siguiendo.hechos} de ${e.pendientes}`
+                    : `Seguir mandando: faltan ${e.pendientes}`}
               </button>
 
               <button
