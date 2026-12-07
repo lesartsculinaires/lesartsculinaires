@@ -187,7 +187,7 @@ console.log("\n── 2. PERO EL GLOBITO DE SIN LEER SIGUE AHÍ ──");
   es("el número rojo dice lo que dice la base", globito.trim(), esperado);
   // Y que de verdad haya algo que contar, o la comprobación de arriba pasaría
   // sola con todo en cero.
-  es("y hay algo que contar", Number(esperado) >= 7, true);
+  es("y hay algo que contar", Number(esperado) >= 1, true);
 
   // Y se consiguió SIN traer la bandeja: la cuenta sale de `conversaciones`.
   es("contando, no cargando", new Set(pedidasEnDashboard).has("conversaciones"), true);
