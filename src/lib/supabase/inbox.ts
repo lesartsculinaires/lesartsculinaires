@@ -546,9 +546,10 @@ export function comoLosLee(filas: unknown[]): Mensaje[] {
  * sola columna. En una escuela con novecientas conversaciones eso son unas
  * pocas filas de un número, en vez de cuatro mil mensajes con su texto.
  *
- * Se cuenta por mensajes y no por hilos, igual que la barra: dos hilos con
- * cinco mensajes cada uno son diez cosas por leer, y un «2» haría creer que
- * son dos.
+ * Se cuenta por PERSONAS, no por mensajes (08/12/2026). Antes dos hilos con
+ * cinco mensajes cada uno daban «10»; se pidió que diga «2»: una persona que
+ * manda varios mensajes seguidos es una sola persona por atender, y es lo
+ * mismo que ya cuenta la pestaña «Pendientes» de la bandeja.
  *
  * `not(... is true)` y no `eq(false)` porque las dos columnas admiten nulo, y
  * un nulo acá quiere decir «no está archivada»: con `eq(false)` los hilos sin
@@ -588,7 +589,8 @@ export async function contarSinLeer(marca?: ClaveMarca): Promise<SinLeerPorFicha
   const porFicha = new Map<number | null, number>();
   for (const c of data as Fila[]) {
     const v = c.vendedor_id == null ? null : Number(c.vendedor_id);
-    porFicha.set(v, (porFicha.get(v) ?? 0) + Number(c.sin_leer ?? 0));
+    // Uno por hilo: ya se pidieron sólo los que tienen algo sin leer.
+    porFicha.set(v, (porFicha.get(v) ?? 0) + 1);
   }
   return [...porFicha].map(([vendedorId, sinLeer]) => ({ vendedorId, sinLeer }));
 }

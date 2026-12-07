@@ -36,7 +36,8 @@ for (let i = 0; i < 2; i++) {
 }
 const conv = sql(`select id from conversaciones where telefono='${TEL}'`);
 sql(`update conversaciones set sin_leer = 4 where id = ${conv}`);
-const total = sql("select coalesce(sum(sin_leer),0) from conversaciones where not archivada");
+// Personas, no mensajes (08/12/2026): un hilo con algo sin leer cuenta uno.
+const total = sql("select count(*) from conversaciones where sin_leer > 0 and not archivada and silenciada is not true");
 
 const jwt = fs.readFileSync("/home/user/lesartsculinaires/supabase/pruebas/banco/jwt-jefa.txt","utf8").trim();
 const g = "base64-"+Buffer.from(JSON.stringify({access_token:jwt,token_type:"bearer",expires_in:86400,

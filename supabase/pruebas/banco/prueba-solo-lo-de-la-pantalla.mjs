@@ -173,7 +173,8 @@ console.log("\n── 2. PERO EL GLOBITO DE SIN LEER SIGUE AHÍ ──");
    * la bandeja, y eso se pregunta.
    */
   const esperado = sql(
-    "select coalesce(sum(sin_leer),0) from conversaciones " +
+    // Personas, no mensajes (08/12/2026): cada hilo con algo sin leer es uno.
+    "select count(*) from conversaciones " +
       "where sin_leer > 0 and archivada is not true and silenciada is not true",
   );
   const globito = await p

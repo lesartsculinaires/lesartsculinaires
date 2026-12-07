@@ -798,7 +798,8 @@ export default function CrmApp({
    *
    * `contarSinLeer()` pide sólo los hilos que tienen algo sin leer, y de ellos
    * una sola columna. Las reglas de qué cuenta —no las archivadas, no las
-   * silenciadas, y mensajes y no hilos— están ahí, escritas una sola vez.
+   * silenciadas, y personas (hilos) y no mensajes— están ahí, escritas una
+   * sola vez.
    *
    * Cuando la bandeja SÍ está cargada se usa lo que ella dice, que es más
    * fresco: al marcar un hilo como leído, el número baja en el acto en vez de
@@ -807,7 +808,8 @@ export default function CrmApp({
   const sinLeer = perez.bandeja
     ? conversaciones
         .filter((c) => !c.archivada && !c.silenciada && esDelArea(area, c.vendedorId, academicas))
-        .reduce((s, c) => s + (c.sinLeer ?? 0), 0)
+        // Personas, no mensajes (08/12/2026): un hilo con algo sin leer es uno.
+        .reduce((s, c) => s + ((c.sinLeer ?? 0) > 0 ? 1 : 0), 0)
     : sinLeerDelArea(sinLeerAlDia ?? mensajesSinLeer, area, academicas);
 
   const pendientes = pendientesDe(seguimientos, hoyEnSalvador(hoy));
