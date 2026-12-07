@@ -64,6 +64,12 @@ export const MOD_CANALES = "Canales";
  */
 export const MOD_LLENADO = "Llenado del Tablero";
 
+/**
+ * Consumo y costos (07/12/2026): cuánto se gasta en Netlify, Supabase, n8n y
+ * la IA, y cuándo subir de plan. Sólo administradores, como el Llenado.
+ */
+export const MOD_CONSUMO = "Consumo y costos";
+
 /** La forma mínima que hace falta de un permiso guardado. */
 export interface PermisoDeModulo {
   rolId: number;

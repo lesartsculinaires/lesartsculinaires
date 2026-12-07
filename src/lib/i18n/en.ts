@@ -15,6 +15,7 @@ export const EN: Record<string, string> = {
   Dashboard: "Dashboard",
   "Tablero Comercial": "Sales Scorecard",
   "Llenado del Tablero": "Scorecard Filling",
+  "Consumo y costos": "Usage & Costs",
   Inbox: "Inbox",
   "Envíos": "Broadcasts",
   Clientes: "Clients",

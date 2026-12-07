@@ -13,6 +13,7 @@ import { Dashboard } from "@/components/modules/Dashboard";
 import { Equipos } from "@/components/modules/Equipos";
 import { Formularios } from "@/components/modules/Formularios";
 import { LlenadoTablero } from "@/components/modules/LlenadoTablero";
+import { ConsumoCostos } from "@/components/modules/ConsumoCostos";
 import { Canales } from "@/components/modules/Canales";
 import { Envios } from "@/components/modules/Envios";
 import { Inbox } from "@/components/modules/Inbox";
@@ -72,7 +73,7 @@ import {
   type Seguimiento,
 } from "@/lib/seguimientos";
 import { CatalogoProvider } from "@/lib/catalog";
-import { MOD_CANALES, MOD_LLENADO, MOD_USUARIOS, MODULOS, modulosPermitidos } from "@/lib/modulos";
+import { MOD_CANALES, MOD_CONSUMO, MOD_LLENADO, MOD_USUARIOS, MODULOS, modulosPermitidos } from "@/lib/modulos";
 import {
   MOD_BASES,
   MOD_CLIENTES,
@@ -668,6 +669,8 @@ export default function CrmApp({
           // El llenado del Tablero, pegado al Tablero y sólo para administradores.
           ...MODULOS.flatMap((m) => (m === "Tablero Comercial" && accesos.esAdmin ? [m, MOD_LLENADO] : [m])),
           ...(accesos.esAdmin || faltaMigracionAccesos ? [MOD_USUARIOS] : []),
+          // Consumo y costos: sólo administradores, sin casilla para otros roles.
+          ...(accesos.esAdmin ? [MOD_CONSUMO] : []),
           ...(verCanales ? [MOD_CANALES] : []),
         ],
         accesos.modulos,
@@ -1170,6 +1173,8 @@ export default function CrmApp({
           )}
 
           {mod === MOD_LLENADO && accesos.esAdmin && <LlenadoTablero accent={accent} />}
+
+          {mod === MOD_CONSUMO && accesos.esAdmin && <ConsumoCostos accent={accent} />}
 
           {mod === "Clientes" && (
             <Clientes
