@@ -91,8 +91,12 @@ export const MOD_CANALES = "canales";
  * Con `false` nadie lo ve —tampoco dirección—: ni en la barra, ni con
  * `?mod=Canales`, ni en la tabla de permisos de Usuarios y Roles, ni en el
  * Manual CRM (que muestra sólo los capítulos de los módulos permitidos).
+ *
+ * Vuelve a verse el 07/12/2026: hace falta para grabar los videos de la
+ * revisión de Meta (el botón «Connect Facebook» está acá). Lo ven dirección y
+ * los roles con la casilla de Canales marcada.
  */
-export const CANALES_VISIBLE = false;
+export const CANALES_VISIBLE = true;
 
 export function puedeVerCanales(
   permisos: readonly Permiso[],
