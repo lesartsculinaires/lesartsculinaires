@@ -47,6 +47,8 @@ export interface Vendedor extends CatalogItem {
    * Opcional porque la columna llega con una migración.
    */
   academico?: boolean;
+  /** La ficha del agente IA (Mathieu): no tiene cuenta, atiende por chat. */
+  esAgente?: boolean;
 }
 
 /** Los que todavía atienden: es lo que va en cualquier desplegable. */

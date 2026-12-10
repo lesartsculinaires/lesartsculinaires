@@ -179,6 +179,43 @@ export async function anotarElCanal(
 }
 
 /**
+ * La ficha del agente IA, si es él quien está atendiendo este chat (10/12/2026).
+ *
+ * El reparto de leads nuevos es para el agente: el lead de un chat que el
+ * agente ya tomó —la regla de la base lo prende al guardar el mensaje, antes de
+ * que se llegue acá— va a su ficha, y lo que el agente no atiende sigue el
+ * sorteo de siempre. Si el agente deja el chat, la base pasa el lead a una
+ * persona (`20261215120000_agente_ficha_y_reparto.sql`).
+ *
+ * Sin agente (HC), sin la migración o si algo falla: nulo, y manda el sorteo.
+ */
+async function elAgenteSiAtiende(
+  supabase: Cliente,
+  conversacionId: number,
+): Promise<{ id: number; nombre: string } | null> {
+  try {
+    const { data: conv, error } = await supabase
+      .from("conversaciones")
+      .select("agente_activo")
+      .eq("id", conversacionId)
+      .maybeSingle();
+    if (error || conv?.agente_activo !== true) return null;
+
+    const { data: agente } = await supabase
+      .from("vendedores")
+      .select("id, nombre")
+      .eq("es_agente", true)
+      .eq("activo", true)
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return agente ? { id: Number(agente.id), nombre: String(agente.nombre) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Si quien escribe todavía no es un lead, abrirle uno y sortearle asesor.
  *
  * ------------------------------------------------------------------------
@@ -250,7 +287,7 @@ export async function abrirLeadSiEsNuevo(
     // Sin nadie habilitado el lead entra igual, sin dueño. Un lead sin asignar
     // lo ve todo el equipo —así está escrita la política— y alguien lo agarra;
     // un lead que no se creó no lo ve nadie nunca.
-    const quien = sortear(candidatos);
+    const quien = (await elAgenteSiAtiende(supabase, conversacionId)) ?? sortear(candidatos);
 
     const { data, error } = await supabase.rpc("abrir_lead_de_whatsapp", {
       p_cliente: clienteId,

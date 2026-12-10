@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 
 import { metricasDeMathieu } from "@/app/entrenamiento-actions";
+import { TrabajoDelAgente } from "@/components/modules/tablero/TrabajoDelAgente";
 import { VistaMathieu } from "@/components/modules/tablero/VistaMathieu";
 import type { MetricasMathieu } from "@/lib/agente/metricas";
 import { hoyEnSalvador } from "@/lib/seguimientos";
@@ -36,9 +37,16 @@ export function PanelMathieu() {
     };
   }, [mes]);
 
-  // Sin permiso, o sin la migración: nada.
-  if (m === null) return null;
+  // Sin permiso, o sin la migración: nada de la métrica de mensajes. El trabajo
+  // comercial decide solo si aparece (su propia base y su propio permiso).
   if (m === undefined) return null;
+  if (m === null) {
+    return (
+      <div style={{ marginBottom: 18 }}>
+        <TrabajoDelAgente mes={esteMes} />
+      </div>
+    );
+  }
 
   const boton = {
     height: 30,
@@ -73,6 +81,9 @@ export function PanelMathieu() {
           </div>
         }
       />
+      <div style={{ marginTop: 12 }}>
+        <TrabajoDelAgente mes={mes} />
+      </div>
     </div>
   );
 }

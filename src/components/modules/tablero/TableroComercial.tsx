@@ -39,6 +39,7 @@ import { hoyEnSalvador } from "@/lib/seguimientos";
 import { T } from "@/lib/theme";
 import { HojaGuia } from "@/components/modules/tablero/HojaGuia";
 import { PanelProyeccion } from "@/components/modules/tablero/PanelProyeccion";
+import { TrabajoDelAgente } from "@/components/modules/tablero/TrabajoDelAgente";
 import { HojaTablero } from "@/components/modules/tablero/HojaTablero";
 import { HojaSemanal } from "@/components/modules/tablero/HojaSemanal";
 import { HojaGrupos } from "@/components/modules/tablero/HojaGrupos";
@@ -314,6 +315,7 @@ export function TableroComercial({
         la meta desde acá mismo.
       */}
       <PanelProyeccion accent={accent} puedeCambiarMeta={permisos.metas} completo mes={mes} onMetaCambiada={() => void recargar()} />
+      <TrabajoDelAgente mes={mes} />
 
       <nav aria-label="Hojas del Tablero" style={{ display: "flex", gap: 4, flexWrap: "wrap", borderBottom: `1px solid ${T.border}`, marginBottom: 16 }}>
         {HOJAS.map((h) => (

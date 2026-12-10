@@ -13,6 +13,12 @@
  * `20261214120000_modo_del_agente.sql`.
  */
 
+import {
+  leerCierres,
+  leerResumenComercial,
+  type CierreDelAgente,
+  type ResumenComercialAgente,
+} from "@/lib/agente/comercial";
 import { getServerClient, getUser } from "@/lib/supabase/server";
 
 export type ModoAgente = "manual" | "sugerencias" | "agente";
@@ -114,4 +120,25 @@ export async function resolverSugerencia(
     .eq("id", id)
     .eq("estado", "pendiente");
   return { ok: !error, error: error?.message ?? null };
+}
+
+/**
+ * El trabajo comercial del agente en un periodo (Dashboard y Tablero).
+ * Nulo si no hay agente (HC), si quien mira no tiene permiso o si falta la
+ * migración `20261215120000_agente_ficha_y_reparto.sql`: el panel no aparece.
+ */
+export async function trabajoComercialDelAgente(
+  desde: string,
+  hasta: string,
+): Promise<{ resumen: ResumenComercialAgente; cierres: CierreDelAgente[] } | null> {
+  const supabase = await getServerClient();
+  if (!supabase) return null;
+  const [r, c] = await Promise.all([
+    supabase.rpc("agente_resumen_comercial", { p_desde: desde, p_hasta: hasta }),
+    supabase.rpc("agente_cierres", { p_desde: desde, p_hasta: hasta }),
+  ]);
+  if (r.error || c.error) return null;
+  const resumen = leerResumenComercial(r.data);
+  if (!resumen) return null;
+  return { resumen, cierres: leerCierres(c.data) };
 }

@@ -383,6 +383,14 @@ export function Equipos({
             >
               <h2 className="dsp" style={{ margin: 0, fontSize: 21, fontWeight: 700 }}>
                 {v.nombre}
+                {v.esAgente && (
+                  <span
+                    data-ficha-agente
+                    style={{ marginLeft: 10, fontSize: 11.5, fontWeight: 600, padding: "2px 9px", borderRadius: 9, background: "#EEEBFB", color: "#5B3FC4", verticalAlign: "middle" }}
+                  >
+                    🤖 Agente IA · atiende los leads nuevos de los chats
+                  </span>
+                )}
               </h2>
               <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                 {/* Las dos acciones sobre esta persona, donde está su nombre.

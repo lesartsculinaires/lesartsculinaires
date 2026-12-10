@@ -578,6 +578,7 @@ async function leerCatalogo(supabase: SupabaseClient): Promise<LoadResult<Catalo
       correo: r.correo ? str(r.correo) : null,
       telefono: r.telefono ? str(r.telefono) : null,
       academico: r.academico === true,
+      esAgente: r.es_agente === true,
     })),
     productos: rows(prod).map(
       (r): Producto => ({
