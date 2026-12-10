@@ -78,6 +78,8 @@ export async function fetchInbox(
    * primera en soltarse, para que una base sin ellas no deje la bandeja vacía.
    */
   const AGENTE = ", agente_activo, agente_cambiado_en";
+  /** El modo elegido a mano (10/12/2026). Su propia capa: es la más nueva. */
+  const MODO = ", agente_modo";
   const MARCAS = ", no_leida, fijada, silenciada";
   const PERMISO =
     ", llamada_permiso_hasta, llamada_permiso_pedido_en, llamada_permiso_respuesta" +
@@ -141,6 +143,7 @@ export async function fetchInbox(
   let extras = "";
   let error = null;
   for (const cand of [
+    MODO + AGENTE + ORIGEN + IDENTIDAD + MARCAS + PERMISO,
     AGENTE + ORIGEN + IDENTIDAD + MARCAS + PERMISO,
     ORIGEN + IDENTIDAD + MARCAS + PERMISO,
     IDENTIDAD + MARCAS + PERMISO,
@@ -391,6 +394,12 @@ export async function fetchInbox(
       // Sin las columnas viene `undefined`: el agente no lleva nada.
       agenteActivo: c.agente_activo === true,
       agenteDesde: c.agente_activo === true && c.agente_cambiado_en ? String(c.agente_cambiado_en) : null,
+      // Si esta base tiene agente: sin la columna no hay a quién prenderle nada (HC).
+      conAgente: "agente_activo" in c,
+      agenteModo:
+        c.agente_modo === "manual" || c.agente_modo === "sugerencias" || c.agente_modo === "agente"
+          ? c.agente_modo
+          : null,
       alertaAgente: alertas.get(Number(c.id)) ?? null,
     })),
     mensajes,

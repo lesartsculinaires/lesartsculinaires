@@ -672,6 +672,13 @@ export interface Conversacion {
   agenteActivo?: boolean;
   /** Desde cuándo lo lleva el agente. */
   agenteDesde?: string | null;
+  /** Si esta base tiene agente de IA (LAC sí, HC no). */
+  conAgente?: boolean;
+  /**
+   * El modo elegido a mano en el CRM (10/12/2026): «Mi respuesta», «Sugerencias»
+   * o «Agente de IA». Nulo: nadie eligió y manda la regla automática.
+   */
+  agenteModo?: "manual" | "sugerencias" | "agente" | null;
   /**
    * La alerta del agente IA que nadie atendió todavía: el cliente dejó de
    * contestar en un momento que importa y el agente pidió que alguien lo mire.

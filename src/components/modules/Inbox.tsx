@@ -47,6 +47,8 @@ import {
 } from "@/lib/permisoDeLlamada";
 import { coincideHilo, hayBusqueda } from "@/lib/buscarEnBandeja";
 import { AccionesDelHilo } from "@/components/modules/AccionesDelHilo";
+import { ModoDelAgente } from "@/components/modules/ModoDelAgente";
+import { useMarca } from "@/components/marca/MarcaContexto";
 import { CLAVE_ACADEMICO, CanalesDeLaBandeja } from "@/components/modules/CanalesDeLaBandeja";
 import { esDelArea, type Area } from "@/lib/areas";
 import { GrabadorDeVoz } from "@/components/modules/GrabadorDeVoz";
@@ -1065,6 +1067,8 @@ export function Inbox({
    * se rearman en cada dibujado, y con ellos esto se disparaba dos veces por
    * hilo —medido el 27/10/2026: abrir un chat sin leer bajaba 15 MB—.
    */
+  /** La marca de esta pantalla: decide si hay botón de modos del agente. */
+  const marcaDelChat = useMarca();
   const refrescarRef = useRef(onRefrescar);
   refrescarRef.current = onRefrescar;
   const idActual = actual?.id ?? null;
@@ -3359,6 +3363,23 @@ export function Inbox({
               saberlo: si la asesora contesta a mano, el agente se hace a un
               lado solo. Se apaga en vivo cuando el agente suelta el hilo.
             */}
+            {/* Quién contesta este chat, como en Meta (10/12/2026). Sólo
+                donde hay agente: en HC no hay a quién prenderle nada. */}
+            {actual.conAgente && marcaDelChat.tieneAgenteIa && (
+              <ModoDelAgente
+                key={actual.id}
+                conversacionId={actual.id}
+                agenteActivo={actual.agenteActivo === true}
+                agenteModo={actual.agenteModo ?? null}
+                accent={accent}
+                onCambio={() => onRefrescar(actual.id)}
+                onUsar={(sugerido) => {
+                  setTexto(sugerido);
+                  window.setTimeout(() => cajaTexto.current?.focus(), 0);
+                }}
+              />
+            )}
+
             {actual.agenteActivo && (
               <p
                 role="status"

@@ -276,7 +276,8 @@ console.log("\n── silenciar saca del número rojo ──");
 
   const conRuido = await p.locator('aside button[data-mod="Inbox"]').getAttribute("aria-label");
   console.log(`   (barra: ${conRuido})`);
-  es("los cuatro cuentan", /4 sin leer/.test(conRuido ?? ""), true);
+  // Personas y no mensajes (08/12/2026): un chat con cuatro sin leer es uno.
+  es("el chat con cuatro sin leer cuenta como una persona", /(^|\D)1 sin leer/.test(conRuido ?? ""), true);
 
   await menuDe("Marca Reciente");
   await p.getByRole("menuitem", { name: "🔕 Silenciar" }).click();

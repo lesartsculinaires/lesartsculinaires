@@ -78,6 +78,12 @@ export interface Marca {
    * no (pedido del 12/11/2026: que quede en su lugar); en LAC, como siempre.
    */
   plantillaSubeElChat: boolean;
+  /**
+   * Si la marca tiene el agente de IA de n8n (10/12/2026). Decide si en la
+   * bandeja aparece el botón «Mi respuesta / Sugerencias / Agente de IA»: la
+   * base de HC tiene la columna `agente_activo` pero ningún agente detrás.
+   */
+  tieneAgenteIa: boolean;
 }
 
 export const MARCAS: Record<ClaveMarca, Marca> = {
@@ -111,6 +117,7 @@ export const MARCAS: Record<ClaveMarca, Marca> = {
     },
     ejemploPrograma: "Diplomado de Cocina",
     plantillaSubeElChat: true,
+    tieneAgenteIa: true,
   },
   hc: {
     clave: "hc",
@@ -142,6 +149,7 @@ export const MARCAS: Record<ClaveMarca, Marca> = {
     },
     ejemploPrograma: "Diplomado Internacional de Fashion Design",
     plantillaSubeElChat: false,
+    tieneAgenteIa: false,
   },
 };
 
