@@ -167,6 +167,8 @@ export const EN: Record<string, string> = {
   "Elige un lead y enséñale cómo contestar": "Choose a lead and teach it how to answer",
   "Enseñar a Mathieu": "Teach Mathieu",
   "Entrenamiento Mathieu": "Mathieu training",
+  "Conocimientos de Mathieu": "Mathieu knowledge",
+  "Lo que sabe Mathieu: aprobar, ver lo aprendido y corregir": "What Mathieu knows: approve, review what he learned and correct",
   "Enviado a Dirección para aprobar. Lo ves en «Enviados».": "Sent to Management for approval. You can see it in «Sent».",
   "Enviados": "Sent",
   "Enviar a aprobación": "Send for approval",

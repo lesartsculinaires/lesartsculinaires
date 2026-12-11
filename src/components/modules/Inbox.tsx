@@ -63,6 +63,8 @@ import { NuevoChat } from "@/components/modules/NuevoChat";
 import { DeDondeVino } from "@/components/modules/DeDondeVino";
 import { EntrenamientoMathieu, MORADO } from "@/components/modules/EntrenamientoMathieu";
 import { resumenEntrenamiento, type ResumenEntrenamiento } from "@/app/entrenamiento-actions";
+import { ConocimientosMathieu } from "@/components/modules/ConocimientosMathieu";
+import { resumenConocimientos, type ResumenConocimientos } from "@/app/conocimientos-actions";
 import { CitaMensaje } from "@/components/modules/CitaMensaje";
 import { MediaMensaje } from "@/components/modules/MediaMensaje";
 import { VisorArchivo } from "@/components/ui/VisorArchivo";
@@ -324,6 +326,18 @@ export function Inbox({
   useEffect(() => {
     if (!soloHilo) recargarResumenEnt();
   }, [soloHilo, recargarResumenEnt]);
+  /*
+   * «Conocimientos de Mathieu» (11/12/2026): lo que sabe el agente, para verlo
+   * y corregirlo. Lo ven los mismos que el entrenamiento; la base lo decide.
+   */
+  const [resumenCon, setResumenCon] = useState<ResumenConocimientos | null>(null);
+  const [conociendo, setConociendo] = useState(false);
+  const recargarResumenCon = useCallback(() => {
+    void resumenConocimientos().then(setResumenCon).catch(() => setResumenCon(null));
+  }, []);
+  useEffect(() => {
+    if (!soloHilo) recargarResumenCon();
+  }, [soloHilo, recargarResumenCon]);
   /** Null = sin filtrar por etiqueta. */
   const [porEtiqueta, setPorEtiqueta] = useState<number | null>(null);
   /** Null = todas las redes juntas, que es como se trabaja hoy. */
@@ -1975,6 +1989,18 @@ export function Inbox({
     [lista, tope, abierta, leadDe, variasRedes, etiquetas, cat.vendedores, accent, soft, onRefrescar, onVerFicha, t, soloMonitoreo],
   );
 
+  if (conociendo && resumenCon?.puede) {
+    return (
+      <ConocimientosMathieu
+        onVolver={() => {
+          setConociendo(false);
+          recargarResumenCon();
+        }}
+        onCambio={recargarResumenCon}
+      />
+    );
+  }
+
   if (entrenando && resumenEnt?.puede) {
     return (
       <EntrenamientoMathieu
@@ -2777,6 +2803,47 @@ export function Inbox({
                   </span>
                 )}
               </span>
+            </button>
+          )}
+
+          {/*
+            CONOCIMIENTOS DE MATHIEU, fijo debajo del entrenamiento (11/12/2026).
+            Lo que sabe el agente: aprobar lo que el aprendizaje diario deja
+            pendiente, ver lo que aprende cada día y editar cualquier tema.
+          */}
+          {resumenCon?.puede && !buscando && (
+            <button
+              type="button"
+              data-fila-conocimientos
+              onClick={() => setConociendo(true)}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+                width: "100%",
+                textAlign: "left",
+                padding: "10px 14px",
+                border: "none",
+                borderBottom: `1px solid ${MORADO.borde}`,
+                background: MORADO.fondo,
+                boxShadow: `inset 4px 0 0 ${MORADO.fuerte}`,
+                cursor: "pointer",
+              }}
+            >
+              <span style={{ display: "flex", justifyContent: "space-between", gap: 8, width: "100%" }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>📌 📚 {t("Conocimientos de Mathieu")}</span>
+                <span style={{ fontSize: 10.5, color: MORADO.texto }}>{t("fijo")}</span>
+              </span>
+              <span style={{ fontSize: 11.5, color: MORADO.texto }}>
+                {t("Lo que sabe Mathieu: aprobar, ver lo aprendido y corregir")}
+              </span>
+              {resumenCon.pendientes > 0 && (
+                <span style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                  <span className="pill" data-pendientes-con={resumenCon.pendientes} style={chip("#7A4B00", "#FFF4DB")}>
+                    {resumenCon.pendientes} {t("por aprobar")}
+                  </span>
+                </span>
+              )}
             </button>
           )}
 
