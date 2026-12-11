@@ -56,19 +56,8 @@ export async function cambiarModoAgente(
   }
   if (!data || data.length === 0) return { ok: false, error: "No tenés permiso para cambiar este chat." };
 
-  // El registro del agente, para poder contestar «¿quién lo cambió?». Si la
-  // tabla no está, el cambio igual vale.
-  await supabase
-    .from("agente_eventos")
-    .insert({
-      conversacion_id: conversacionId,
-      tipo: modo === "agente" ? "activado" : "pausado",
-      detalle: { motivo: MOTIVO[modo], usuario: user.id, modo },
-    })
-    .then(
-      () => undefined,
-      () => undefined,
-    );
+  // El historial del agente (`agente_eventos`) lo anota la base al cambiar
+  // `agente_modo`: desde acá la tabla rechaza la fila (20261217120000).
 
   // Al salir de «Sugerencias», las que quedaron sin usar ya no sirven.
   if (modo !== "sugerencias") {
