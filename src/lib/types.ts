@@ -682,6 +682,12 @@ export interface Conversacion {
    */
   agenteModo?: "manual" | "sugerencias" | "agente" | null;
   /**
+   * Solicitud de mensaje (14/12/2026): primer mensaje de alguien nuevo por
+   * Instagram o Messenger que no viene de un anuncio. Va a la pestaña
+   * «Solicitudes» hasta que alguien la acepta o le contesta.
+   */
+  solicitud?: boolean;
+  /**
    * La alerta del agente IA que nadie atendió todavía: el cliente dejó de
    * contestar en un momento que importa y el agente pidió que alguien lo mire.
    * Se apaga cuando una persona del equipo le escribe al cliente. Ver

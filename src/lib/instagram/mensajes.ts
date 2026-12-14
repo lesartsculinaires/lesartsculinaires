@@ -90,13 +90,13 @@ export interface MensajeIg {
    * además se baja el archivo (ver `ARCHIVO_IG`).
    */
   origen?: {
-    red: "historia_mencion" | "historia_respuesta";
+    red: "historia_mencion" | "historia_respuesta" | "anuncio";
     campana: string | null;
-    titular: null;
+    titular: string | null;
     cuerpo: null;
-    url: string;
+    url: string | null;
     medio: null;
-    imagen: null;
+    imagen: string | null;
   } | null;
 }
 
@@ -255,7 +255,33 @@ export function leerWebhookIg(carga: unknown): {
       const media: MediaIg | null =
         adjunto ?? (urlRespondida ? { url: urlRespondida, clase: "story_reply" } : null);
       const deHistoria = media?.clase === "story_mention" || media?.clase === "story_reply";
-      const origen = deHistoria
+      /*
+       * El anuncio del que vino (14/12/2026).
+       *
+       * Quien escribe desde un anuncio de Instagram trae `message.referral`
+       * con `source: "ADS"`, el id del anuncio y su título e imagen
+       * (`ads_context_data`). Se guardaba en el crudo y nadie lo leía: la
+       * bandeja no sabía qué chats venían de una pauta, y eso es lo que decide
+       * si un contacto nuevo va a «Solicitudes» o queda en la bandeja
+       * principal. Messenger usa este mismo lector; si Meta algún día manda el
+       * dato ahí (en el mensaje o en el evento), se lee igual.
+       */
+      const ref = obj(mensaje.referral) ?? obj(sobre.referral);
+      const contexto = obj(ref?.ads_context_data);
+      const deAnuncio =
+        !esEco && ref != null && (texto(ref.source)?.toUpperCase() === "ADS" || texto(ref.ad_id) != null || contexto != null);
+
+      const origen = deAnuncio
+        ? {
+            red: "anuncio" as const,
+            campana: texto(ref!.ad_id),
+            titular: texto(contexto?.ad_title),
+            cuerpo: null,
+            url: null,
+            medio: null,
+            imagen: texto(contexto?.photo_url),
+          }
+        : deHistoria
         ? {
             red: media!.clase === "story_mention" ? ("historia_mencion" as const) : ("historia_respuesta" as const),
             campana: texto(respondida?.id),

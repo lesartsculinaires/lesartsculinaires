@@ -83,6 +83,8 @@ export async function fetchInbox(
   const AGENTE = ", agente_activo, agente_cambiado_en";
   /** El modo elegido a mano (10/12/2026). Su propia capa: es la más nueva. */
   const MODO = ", agente_modo";
+  /** Solicitud de mensaje (14/12/2026). La capa más nueva: va primera. */
+  const SOLICITUD = ", solicitud";
   const MARCAS = ", no_leida, fijada, silenciada";
   const PERMISO =
     ", llamada_permiso_hasta, llamada_permiso_pedido_en, llamada_permiso_respuesta" +
@@ -159,6 +161,7 @@ export async function fetchInbox(
   let extras = "";
   let error = null;
   for (const cand of [
+    SOLICITUD + MODO + AGENTE + IDENTIDAD + MARCAS + PERMISO,
     MODO + AGENTE + IDENTIDAD + MARCAS + PERMISO,
     AGENTE + IDENTIDAD + MARCAS + PERMISO,
     IDENTIDAD + MARCAS + PERMISO,
@@ -267,6 +270,7 @@ export async function fetchInbox(
           ? c.agente_modo
           : null,
       alertaAgente: alertas.get(Number(c.id)) ?? null,
+      solicitud: c.solicitud === true,
     })),
     mensajes,
     faltaMigracion: false,

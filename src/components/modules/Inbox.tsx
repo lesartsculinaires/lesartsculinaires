@@ -7,6 +7,7 @@ import { IconoDeCanal } from "@/components/IconoDeCanal";
 import { archivar, marcar, marcarLeida } from "@/app/whatsapp-actions";
 import { AvisoDeReglas, BotonReglas } from "@/components/modules/ReglasDelEquipo";
 import {
+  aceptarSolicitud,
   abrirLeadDelHilo,
   asignar,
   enviarArchivo,
@@ -312,6 +313,8 @@ export function Inbox({
   const [soloPendientes, setSoloPendientes] = useState(false);
   /** «Monitoreo Agente»: los chats con una alerta del agente sin atender. */
   const [soloMonitoreo, setSoloMonitoreo] = useState(false);
+  /** «Solicitudes» (14/12/2026): primer mensaje de alguien nuevo por Instagram o Messenger, sin anuncio. */
+  const [soloSolicitudes, setSoloSolicitudes] = useState(false);
   /*
    * «Entrenamiento Mathieu» (27/11/2026): el chat fijo para enseñarle al
    * agente. `resumenEnt` dice si quien mira puede usarlo (Raquel, Alexandra y
@@ -695,7 +698,7 @@ export function Inbox({
     setAbiertos(new Set());
     setPorVendedor(null);
     setSoloSinAsignar(false);
-    setSoloPendientes(false);
+    setSoloPendientes(false); setSoloSolicitudes(false);
     setVerArchivadas(false);
     setVerTodas(true);
   }, [abrirHilo]);
@@ -783,6 +786,12 @@ export function Inbox({
               (contestadasIds != null
                 ? contestadasIds.has(c.id)
                 : (verTodas || c.archivada === verArchivadas) &&
+                  /*
+                   * Las solicitudes viven en su pestaña (14/12/2026): fuera de
+                   * «Activas» y de las demás de trabajo hasta que alguien las
+                   * acepta o les contesta. «Todas» y «Archivadas» las muestran.
+                   */
+                  (soloSolicitudes ? c.solicitud === true : verTodas || verArchivadas || c.solicitud !== true) &&
                   (!soloSinAsignar || c.vendedorId == null) &&
                   (!soloPendientes || estaPendiente(c)) &&
                   (!soloMonitoreo || c.alertaAgente != null) &&
@@ -810,7 +819,7 @@ export function Inbox({
          * nueva que no importa, que es justo el problema que fijar resuelve.
          */
         .sort((a, b) => Number(b.fijada) - Number(a.fijada)),
-    [conversaciones, verArchivadas, verTodas, soloSinAsignar, soloPendientes, soloMonitoreo, porVendedor, abiertos, porEtiqueta, buscando, busqueda, nombreEnElCrm, contestadasIds, clientesDeLaBase, clientesDelEnvioPuesto, academicos, area],
+    [conversaciones, verArchivadas, verTodas, soloSinAsignar, soloPendientes, soloMonitoreo, soloSolicitudes, porVendedor, abiertos, porEtiqueta, buscando, busqueda, nombreEnElCrm, contestadasIds, clientesDeLaBase, clientesDelEnvioPuesto, academicos, area],
   );
 
   /** Cuántos hilos hay de cada red, para la fila de pestañas. */
@@ -860,13 +869,27 @@ export function Inbox({
   /** Hay conversaciones de más de una red: recién ahí sirve marcarlas. */
   const variasRedes = Object.keys(porRed).length > 1;
 
+  /** Lo que no es solicitud: lo que cuentan las pestañas de trabajo. */
+  const sinSolicitudes = useMemo(() => delArea.filter((c) => c.solicitud !== true), [delArea]);
+
   const sinAsignar = useMemo(
-    () => delArea.filter((c) => !c.archivada && c.vendedorId == null).length,
-    [delArea],
+    () => sinSolicitudes.filter((c) => !c.archivada && c.vendedorId == null).length,
+    [sinSolicitudes],
   );
 
   /** Cuántos hilos activos esperan algo. Es el número de la pestaña. */
-  const pendientes = useMemo(() => cuantosPendientes(delArea), [delArea]);
+  const pendientes = useMemo(() => cuantosPendientes(sinSolicitudes), [sinSolicitudes]);
+
+  /** Cuántas solicitudes esperan que alguien las acepte o les conteste. */
+  const solicitudes = useMemo(
+    () => delArea.filter((c) => !c.archivada && c.solicitud === true).length,
+    [delArea],
+  );
+  /** La pestaña se ofrece donde hay Instagram o Messenger. */
+  const hayRedesDeMeta = useMemo(
+    () => solicitudes > 0 || delArea.some((c) => c.canal === "instagram" || c.canal === "messenger"),
+    [delArea, solicitudes],
+  );
 
   /** Cuántos chats tienen una alerta del agente sin atender. */
   const conAlerta = useMemo(
@@ -1783,6 +1806,7 @@ export function Inbox({
             type="button"
             onClick={() => setAbierta(c.id)}
             className="row"
+            data-conv={c.id}
             style={{
               display: "block",
               flex: 1,
@@ -2058,8 +2082,8 @@ export function Inbox({
         <div style={{ ...th, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <button
             type="button"
-            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
-            style={pestana(!verTodas && !verArchivadas && !soloSinAsignar && !soloPendientes && !soloMonitoreo, accent)}
+            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            style={pestana(!verTodas && !verArchivadas && !soloSinAsignar && !soloPendientes && !soloMonitoreo && !soloSolicitudes, accent)}
           >
             {t("Activas")}
           </button>
@@ -2079,6 +2103,7 @@ export function Inbox({
             type="button"
             onClick={() => {
               setSoloPendientes(true);
+              setSoloSolicitudes(false);
               setSoloMonitoreo(false);
               setDiaContestadas(null);
               setVerArchivadas(false);
@@ -2111,7 +2136,7 @@ export function Inbox({
           {area !== "academico" && (
           <button
             type="button"
-            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(true); setVerTodas(false); setSoloPendientes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(true); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
             style={pestana(!verTodas && !verArchivadas && soloSinAsignar, accent)}
           >
             {t("Sin asignar")}
@@ -2138,6 +2163,50 @@ export function Inbox({
           </button>
           )}
           {/*
+            SOLICITUDES (14/12/2026).
+            ------------------------------------------------------------------
+            Como en Instagram y Messenger: el primer mensaje de alguien nuevo
+            que no viene de un anuncio espera acá a que alguien lo acepte o le
+            conteste. El número va en naranja mientras haya alguna, para que
+            nadie la pierda de vista.
+          */}
+          {hayRedesDeMeta && (
+            <button
+              type="button"
+              data-pestana-solicitudes
+              onClick={() => {
+                setSoloSolicitudes(true);
+                setSoloPendientes(false);
+                setSoloMonitoreo(false);
+                setDiaContestadas(null);
+                setVerArchivadas(false);
+                setSoloSinAsignar(false);
+                setVerTodas(false);
+              }}
+              style={pestana(soloSolicitudes, accent)}
+            >
+              {t("Solicitudes")}
+              {solicitudes > 0 && (
+                <span
+                  data-solicitudes={solicitudes}
+                  style={{
+                    minWidth: 17,
+                    padding: "0 5px",
+                    borderRadius: 9,
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    lineHeight: "16px",
+                    textAlign: "center",
+                    background: soloSolicitudes ? "rgba(255,255,255,0.25)" : "#E8590C",
+                    color: "#fff",
+                  }}
+                >
+                  {solicitudes}
+                </span>
+              )}
+            </button>
+          )}
+          {/*
             MONITOREO AGENTE (26/11/2026).
             ------------------------------------------------------------------
             Los chats donde el agente IA avisó que el cliente necesita atención
@@ -2150,7 +2219,7 @@ export function Inbox({
             data-pestana-monitoreo
             onClick={() => {
               setSoloMonitoreo(true);
-              setSoloPendientes(false);
+              setSoloPendientes(false); setSoloSolicitudes(false);
               setDiaContestadas(null);
               setVerArchivadas(false);
               setSoloSinAsignar(false);
@@ -2180,14 +2249,14 @@ export function Inbox({
           </button>
           <button
             type="button"
-            onClick={() => { setVerArchivadas(true); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            onClick={() => { setVerArchivadas(true); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
             style={pestana(!verTodas && verArchivadas, accent)}
           >
             {t("Archivadas")}
           </button>
           <button
             type="button"
-            onClick={() => { setVerTodas(true); setSoloSinAsignar(false); setSoloPendientes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            onClick={() => { setVerTodas(true); setSoloSinAsignar(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
             style={pestana(verTodas, accent)}
           >
             {t("Todas")}
@@ -2233,7 +2302,7 @@ export function Inbox({
               setVerArchivadas(false);
               setVerTodas(true);
               setSoloSinAsignar(false);
-              setSoloPendientes(false);
+              setSoloPendientes(false); setSoloSolicitudes(false);
               setPorEtiqueta(null);
               setPorVendedor(null);
               setAbierta(id);
@@ -2587,7 +2656,7 @@ export function Inbox({
               onChange={(e) => {
                 setDiaContestadas(e.target.value || null);
                 // Con un día puesto, las pestañas de trabajo no aplican.
-                setSoloPendientes(false);
+                setSoloPendientes(false); setSoloSolicitudes(false);
                 setSoloSinAsignar(false);
               }}
               style={{
@@ -2731,7 +2800,9 @@ export function Inbox({
                 días —la bandeja mezcla los canales— y nombrar uno solo ahí
                 volvería a mentir, esta vez al revés.
               */}
-              {soloMonitoreo
+              {soloSolicitudes
+                ? t("No hay solicitudes: nadie nuevo escribió por Instagram ni Messenger sin venir de un anuncio.")
+                : soloMonitoreo
                 ? t("No hay alertas del agente sin atender.")
                 : soloPendientes
                 ? /*
@@ -3430,6 +3501,58 @@ export function Inbox({
               saberlo: si la asesora contesta a mano, el agente se hace a un
               lado solo. Se apaga en vivo cuando el agente suelta el hilo.
             */}
+            {/*
+              SOLICITUD DE MENSAJE (14/12/2026): como en Meta, se acepta para
+              pasarla a la bandeja. Contestarle también la acepta.
+            */}
+            {actual.solicitud && (
+              <div
+                data-aviso-solicitud
+                role="status"
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: 10,
+                  margin: "0 0 8px",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  background: "#FFF1E6",
+                  border: "1px solid #F5C9A6",
+                  color: "#7A3A07",
+                  fontSize: 12.5,
+                }}
+              >
+                <span style={{ flex: 1, minWidth: 200 }}>
+                  📩 <b>{t("Solicitud de mensaje")}</b>:{" "}
+                  {t("es la primera vez que esta persona escribe y no viene de un anuncio. Acéptala para pasarla a la bandeja; contestarle también la acepta.")}
+                </span>
+                <button
+                  type="button"
+                  data-aceptar-solicitud
+                  onClick={() => {
+                    const id = actual.id;
+                    void aceptarSolicitud(id).then((r) => {
+                      if (r.ok) onRefrescar(id);
+                    });
+                  }}
+                  style={{
+                    height: 30,
+                    padding: "0 14px",
+                    borderRadius: 7,
+                    border: "none",
+                    background: "#E8590C",
+                    color: "#fff",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {t("Aceptar")}
+                </button>
+              </div>
+            )}
+
             {/* Quién contesta este chat, como en Meta (10/12/2026). Sólo
                 donde hay agente: en HC no hay a quién prenderle nada. */}
             {actual.conAgente && marcaDelChat.tieneAgenteIa && (

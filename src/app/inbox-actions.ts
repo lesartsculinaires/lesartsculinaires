@@ -1984,3 +1984,21 @@ export async function hilosDeLaBandeja(ids: readonly number[]): Promise<{
     sinLeer,
   };
 }
+
+/**
+ * Acepta una solicitud de mensaje (14/12/2026): el chat pasa a la bandeja
+ * principal. Contestarle hace lo mismo, lo resuelve la base.
+ */
+export async function aceptarSolicitud(conversacionId: number): Promise<{ ok: boolean; error: string | null }> {
+  const supabase = await getServerClient();
+  const user = await getUser();
+  if (!supabase || !user) return { ok: false, error: "Sesión no válida. Volvé a iniciar sesión." };
+  const { data, error } = await supabase
+    .from("conversaciones")
+    .update({ solicitud: false })
+    .eq("id", conversacionId)
+    .select("id");
+  if (error) return { ok: false, error: error.message };
+  if (!data || data.length === 0) return { ok: false, error: "No tenés permiso para cambiar este chat." };
+  return { ok: true, error: null };
+}
