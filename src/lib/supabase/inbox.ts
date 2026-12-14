@@ -65,11 +65,14 @@ export async function fetchInbox(
    */
   const IDENTIDAD = ", identificador, usuario";
   /*
-   * De qué anuncio vino la persona. Es la capa MÁS NUEVA del desarme, así que
-   * va primera: entre que se despliega el código y se corre el SQL, la bandeja
-   * tiene que seguir mostrando los hilos en vez de quedarse en blanco.
+   * `conversaciones.origen` (de qué anuncio vino la persona) NO se trae.
+   *
+   * Se pedía en cada carga y ninguna pantalla lo usa: la tarjeta del anuncio
+   * que se ve en el chat sale de `mensajes.origen`, y el reporte de marketing
+   * lo lee con SQL. En LAC eran 2,2 MB de 5,1 por carga —enlaces de imagen de
+   * Meta de 600 caracteres— (medido el 14/12/2026, con 4.170 chats), y la
+   * oficina tardaba más de un minuto en bajar la página del Inbox.
    */
-  const ORIGEN = ", origen";
   /*
    * Si el agente IA lleva el hilo (26/11/2026). Pedido: que la asesora vea en
    * la lista y adentro del chat que el agente está contestando, para no
@@ -140,12 +143,24 @@ export async function fetchInbox(
    * ganar nada: las columnas que existen no cambian entre una tanda y la
    * siguiente.
    */
+  /*
+   * Lo que NO depende de la lista de hilos sale ahora, en paralelo.
+   *
+   * Antes iba en fila: la prueba de columnas, los hilos de a tandas, recién
+   * después las etiquetas, los mensajes y las alertas del agente. Ninguno de
+   * esos tres necesita los hilos —con la bandeja entera se piden sin lista, y
+   * con `soloIds` la lista ya la tenemos—, así que esperarlos era sumar viajes
+   * a la base sin motivo.
+   */
+  const etiquetasP = traerEtiquetas(supabase, soloIds);
+  const mensajesP = traerMensajes(supabase, soloIds);
+  const alertasP = alertasDelAgente(supabase, soloIds);
+
   let extras = "";
   let error = null;
   for (const cand of [
-    MODO + AGENTE + ORIGEN + IDENTIDAD + MARCAS + PERMISO,
-    AGENTE + ORIGEN + IDENTIDAD + MARCAS + PERMISO,
-    ORIGEN + IDENTIDAD + MARCAS + PERMISO,
+    MODO + AGENTE + IDENTIDAD + MARCAS + PERMISO,
+    AGENTE + IDENTIDAD + MARCAS + PERMISO,
     IDENTIDAD + MARCAS + PERMISO,
     MARCAS + PERMISO,
     MARCAS,
@@ -189,157 +204,9 @@ export async function fetchInbox(
   const { data: convs, error: errConvs } = await traerTodo<Fila>(() => traerConvs(extras));
   if (errConvs) return { ...VACIO, error: errConvs };
 
-  const ids = ((convs ?? []) as unknown as Fila[]).map((c) => Number(c.id));
-  let mensajes: Mensaje[] = [];
-
-  // Las etiquetas puestas, agrupadas por conversación. Si falta la migración
-  // se sigue sin ellas: la bandeja funciona igual, sólo que sin etiquetas.
-  const etiquetasPorConv = new Map<number, number[]>();
-  /*
-   * ==========================================================================
-   * SIN LA LISTA DE IDS EN LA DIRECCIÓN CUANDO SE TRAE LA BANDEJA ENTERA
-   * ==========================================================================
-   *
-   * El 06/12/2026 a las 9:55 a. m. la bandeja de LAC quedó en blanco para
-   * todas: con 3.688 chats, `in.(1162,3715,…)` armaba una dirección de más de
-   * veinte mil caracteres y Supabase la rechazaba con un 400. El error de los
-   * mensajes vaciaba la bandeja entera.
-   *
-   * Con la bandeja entera los ids no filtran nada —son todos los chats que la
-   * persona puede ver, y las políticas de la base ya hacen ese corte—, así que
-   * se piden sin lista. Con `soloIds` (refrescar uno o pocos hilos) la lista es
-   * corta y se sigue mandando.
-   */
-  if (ids.length) {
-    const { data: puestas } = soloIds
-      ? await supabase
-          .from("conversacion_etiquetas")
-          .select("conversacion_id, etiqueta_id")
-          .in("conversacion_id", ids)
-      : await traerTodo<Fila>(
-          () =>
-            supabase
-              .from("conversacion_etiquetas")
-              .select("conversacion_id, etiqueta_id")
-              .order("conversacion_id", { ascending: true })
-              .order("etiqueta_id", { ascending: true }) as unknown as {
-              range(desde: number, hasta: number): PromiseLike<{ data: Fila[] | null; error: unknown }>;
-            },
-        );
-
-    for (const p of (puestas ?? []) as Fila[]) {
-      const conv = Number(p.conversacion_id);
-      const lista = etiquetasPorConv.get(conv) ?? [];
-      lista.push(Number(p.etiqueta_id));
-      etiquetasPorConv.set(conv, lista);
-    }
-  }
-
-  if (ids.length) {
-    /*
-     * Las reacciones vienen anidadas en la misma consulta.
-     *
-     * La otra manera sería pedirlas aparte con `in('mensaje_id', […])`, y no
-     * entra: acá se traen hasta 4.000 mensajes y esa lista de ids en la
-     * dirección daría una URL de decenas de miles de caracteres, que el
-     * servidor rechaza antes de mirarla. Anidado va por la clave foránea y no
-     * cuesta una consulta más.
-     */
-    const traer = (conMedia: boolean, conReacciones: boolean, conOrigen = true) => {
-      const base = supabase
-        .from("mensajes")
-        .select(
-          "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id" +
-            (conOrigen ? ", origen" : "") +
-            (conMedia ? ", media_ruta, media_mime, media_nombre, media_error" : "") +
-            (conReacciones ? ", reacciones(emoji, direccion)" : ""),
-        );
-      // Sin la lista con la bandeja entera: ver arriba, en las etiquetas.
-      return (soloIds ? base.in("conversacion_id", ids) : base)
-        /*
-         * Los más NUEVOS, y no los más viejos.
-         *
-         * ====================================================================
-         * ESTO HACÍA DESAPARECER LOS MENSAJES RECIÉN CONTESTADOS
-         * ====================================================================
-         *
-         * Decía `ascending: true` con este mismo tope, o sea que pedía los
-         * 4.000 mensajes MÁS ANTIGUOS de la bandeja. Mientras hubo menos de
-         * 4.000 en total no se notó: entraban todos.
-         *
-         * Al pasar ese techo —la escuela lo cruzó con ciento veintitrés
-         * conversaciones y varios envíos— la consulta seguía trayendo los
-         * primeros 4.000 y dejaba afuera TODO lo nuevo. El síntoma es el peor
-         * posible: una asesora contesta, el mensaje sale, el cliente lo recibe,
-         * y en el hilo no aparece. Parece que el CRM no hubiera guardado nada.
-         *
-         * Se piden los últimos y se dan vuelta abajo, porque la pantalla los
-         * dibuja del más viejo al más nuevo.
-         *
-         * ====================================================================
-         * Y POR QUÉ EL NÚMERO ES 900 Y NO 4.000
-         * ====================================================================
-         *
-         * Porque 4.000 era mentira. PostgREST corta en mil filas por respuesta
-         * y no avisa, así que esta consulta nunca trajo más de mil mensajes
-         * para TODA la bandeja. Repartidos entre trescientos hilos son tres
-         * mensajes por hilo, y de ahí salía «los mensajes anteriores no
-         * aparecen»: el hilo se veía cortado por la mitad.
-         *
-         * Un número que miente es peor que uno chico: hace creer que el hueco
-         * está en otro lado. 900 es lo que de verdad entra en una respuesta, y
-         * ya no es lo que sostiene la conversación abierta —de eso se encarga
-         * `historialDeConversacion`, que ahora corre SIEMPRE al abrir un hilo—.
-         * Esto quedó sólo para que el hilo se dibuje al instante mientras ese
-         * pedido viaja.
-         */
-        .order("creado_en", { ascending: false })
-        .limit(POR_TANDA);
-    };
-
-    let { data: msgs, error: errMsg } = await traer(true, true);
-
-    /*
-     * La columna del origen es la más nueva, así que se suelta primero.
-     *
-     * Sin esto, entre el despliegue y la corrida del SQL la bandeja se quedaría
-     * SIN NINGÚN MENSAJE: pedir una columna que no existe devuelve 42703 y ese
-     * error se lleva la consulta entera. Una tarjeta de marketing no puede
-     * costar la bandeja.
-     */
-    if (errMsg?.code === "42703") {
-      ({ data: msgs, error: errMsg } = await traer(true, true, false));
-    }
-
-    /*
-     * Dos migraciones opcionales, dos reintentos.
-     *
-     * PGRST200 es «no existe esa relación»: falta la tabla `reacciones`.
-     * 42703 son las columnas de archivos. Cada una se cae por su lado para que
-     * faltar una no arrastre a la otra: sin esto, una escuela que corrió la de
-     * media pero no la de reacciones se quedaría además sin fotos.
-     */
-    if (errMsg?.code === "PGRST200") {
-      ({ data: msgs, error: errMsg } = await traer(true, false));
-    }
-    if (errMsg?.code === "42703") {
-      ({ data: msgs, error: errMsg } = await traer(false, true));
-      if (errMsg?.code === "PGRST200") ({ data: msgs, error: errMsg } = await traer(false, false));
-    }
-
-    if (errMsg) return { ...VACIO, error: errMsg.message };
-
-    /*
-     * Se dan vuelta: la consulta los trajo del más nuevo al más viejo.
-     *
-     * El hilo se dibuja en orden de conversación —lo primero arriba— y el resto
-     * de la pantalla cuenta con eso. Ordenar acá y no en la consulta es lo que
-     * permite pedir los últimos sin cambiar cómo se ven.
-     */
-    mensajes = comoLosLee(msgs ?? []);
-  }
-
-  const alertas = await alertasDelAgente(supabase, soloIds);
+  const [etiquetasPorConv, resMensajes, alertas] = await Promise.all([etiquetasP, mensajesP, alertasP]);
+  if (resMensajes.error) return { ...VACIO, error: resMensajes.error };
+  const mensajes = resMensajes.mensajes;
 
   return {
     conversaciones: ((convs ?? []) as unknown as Fila[]).map((c) => ({
@@ -360,7 +227,7 @@ export async function fetchInbox(
       nombrePerfil: c.nombre_perfil ? String(c.nombre_perfil) : null,
       clienteId: c.cliente_id == null ? null : Number(c.cliente_id),
       ultimoMensajeEn: String(c.ultimo_mensaje_en),
-      ultimoTexto: c.ultimo_texto ? String(c.ultimo_texto) : null,
+      ultimoTexto: c.ultimo_texto ? vistaPrevia(String(c.ultimo_texto)) : null,
       sinLeer: Number(c.sin_leer ?? 0),
       archivada: Boolean(c.archivada),
       // Sin la migración estas tres no vienen, y `undefined` daría false, que
@@ -388,9 +255,8 @@ export async function fetchInbox(
           ? c.llamada_permiso_respuesta
           : null,
       etiquetaIds: etiquetasPorConv.get(Number(c.id)) ?? [],
-      // Nulo mientras no se haya corrido la migración del origen, y nulo en
-      // la enorme mayoría: quien escribe por su cuenta no viene de una pauta.
-      origen: (c.origen as Conversacion["origen"]) ?? null,
+      // No se trae: ver arriba, donde se arman las columnas.
+      origen: null,
       // Sin las columnas viene `undefined`: el agente no lleva nada.
       agenteActivo: c.agente_activo === true,
       agenteDesde: c.agente_activo === true && c.agente_cambiado_en ? String(c.agente_cambiado_en) : null,
@@ -406,6 +272,152 @@ export async function fetchInbox(
     faltaMigracion: false,
     error: null,
   };
+}
+
+/**
+ * Cuánto de la última línea viaja para la lista (14/12/2026).
+ *
+ * La lista muestra una sola línea y el buscador mira este texto. Los mensajes
+ * largos del agente —precios, grupos, requisitos— hacían 788 kB de vista
+ * previa en LAC. Trescientos caracteres son varias líneas de pantalla y dejan
+ * buscar por el comienzo del mensaje, que es lo que se busca.
+ */
+const LARGO_VISTA_PREVIA = 300;
+const vistaPrevia = (t: string) => (t.length > LARGO_VISTA_PREVIA ? `${t.slice(0, LARGO_VISTA_PREVIA)}…` : t);
+
+/**
+ * Cuántos mensajes viajan con la bandeja entera (14/12/2026).
+ *
+ * Sólo sirven para dibujar al instante el hilo que se abre: el historial
+ * completo lo trae `historialDeConversacion`, que corre SIEMPRE al abrirlo.
+ * Eran 900 (643 kB en LAC); con 300 el hilo abierto se dibuja igual y la
+ * página pesa menos. Al refrescar unos pocos hilos (`soloIds`) se sigue
+ * pidiendo la tanda entera.
+ */
+const MENSAJES_CON_LA_BANDEJA = 300;
+
+type Cliente = NonNullable<Awaited<ReturnType<typeof getServerClient>>>;
+
+/**
+ * Las etiquetas puestas, agrupadas por conversación. Si falta la migración
+ * se sigue sin ellas: la bandeja funciona igual, sólo que sin etiquetas.
+ *
+ * ==========================================================================
+ * SIN LA LISTA DE IDS EN LA DIRECCIÓN CUANDO SE TRAE LA BANDEJA ENTERA
+ * ==========================================================================
+ *
+ * El 06/12/2026 a las 9:55 a. m. la bandeja de LAC quedó en blanco para
+ * todas: con 3.688 chats, `in.(1162,3715,…)` armaba una dirección de más de
+ * veinte mil caracteres y Supabase la rechazaba con un 400. El error de los
+ * mensajes vaciaba la bandeja entera.
+ *
+ * Con la bandeja entera los ids no filtran nada —son todos los chats que la
+ * persona puede ver, y las políticas de la base ya hacen ese corte—, así que
+ * se piden sin lista. Con `soloIds` (refrescar uno o pocos hilos) la lista es
+ * corta y se sigue mandando.
+ */
+async function traerEtiquetas(supabase: Cliente, soloIds?: readonly number[]): Promise<Map<number, number[]>> {
+  const porConv = new Map<number, number[]>();
+  const { data: puestas } = soloIds
+    ? await supabase
+        .from("conversacion_etiquetas")
+        .select("conversacion_id, etiqueta_id")
+        .in("conversacion_id", [...soloIds])
+    : await traerTodo<Fila>(
+        () =>
+          supabase
+            .from("conversacion_etiquetas")
+            .select("conversacion_id, etiqueta_id")
+            .order("conversacion_id", { ascending: true })
+            .order("etiqueta_id", { ascending: true }) as unknown as {
+            range(desde: number, hasta: number): PromiseLike<{ data: Fila[] | null; error: unknown }>;
+          },
+      );
+
+  for (const p of (puestas ?? []) as Fila[]) {
+    const conv = Number(p.conversacion_id);
+    const lista = porConv.get(conv) ?? [];
+    lista.push(Number(p.etiqueta_id));
+    porConv.set(conv, lista);
+  }
+  return porConv;
+}
+
+/**
+ * Los mensajes más recientes de la bandeja (o de los hilos pedidos).
+ *
+ * Las reacciones vienen anidadas en la misma consulta. La otra manera sería
+ * pedirlas aparte con `in('mensaje_id', […])`, y no entra: esa lista de ids
+ * en la dirección daría una URL de decenas de miles de caracteres, que el
+ * servidor rechaza antes de mirarla. Anidado va por la clave foránea y no
+ * cuesta una consulta más.
+ */
+async function traerMensajes(
+  supabase: Cliente,
+  soloIds?: readonly number[],
+): Promise<{ mensajes: Mensaje[]; error: string | null }> {
+  const traer = (conMedia: boolean, conReacciones: boolean, conOrigen = true) => {
+    const base = supabase
+      .from("mensajes")
+      .select(
+        "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id" +
+          (conOrigen ? ", origen" : "") +
+          (conMedia ? ", media_ruta, media_mime, media_nombre, media_error" : "") +
+          (conReacciones ? ", reacciones(emoji, direccion)" : ""),
+      );
+    // Sin la lista con la bandeja entera: ver `traerEtiquetas`.
+    return (soloIds ? base.in("conversacion_id", [...soloIds]) : base)
+      /*
+       * Los más NUEVOS, y no los más viejos.
+       *
+       * ====================================================================
+       * ESTO HACÍA DESAPARECER LOS MENSAJES RECIÉN CONTESTADOS
+       * ====================================================================
+       *
+       * Decía `ascending: true` con este mismo tope, o sea que pedía los
+       * mensajes MÁS ANTIGUOS de la bandeja. Mientras entraron todos no se
+       * notó; al pasar el techo, la consulta dejaba afuera TODO lo nuevo: una
+       * asesora contestaba, el cliente lo recibía, y en el hilo no aparecía.
+       *
+       * Se piden los últimos y se dan vuelta abajo, porque la pantalla los
+       * dibuja del más viejo al más nuevo. PostgREST corta en mil filas por
+       * respuesta y no avisa: ningún tope de acá puede pasar de eso.
+       */
+      .order("creado_en", { ascending: false })
+      .limit(soloIds ? POR_TANDA : MENSAJES_CON_LA_BANDEJA);
+  };
+
+  let { data: msgs, error: errMsg } = await traer(true, true);
+
+  /*
+   * La columna del origen es la más nueva, así que se suelta primero.
+   *
+   * Sin esto, entre el despliegue y la corrida del SQL la bandeja se quedaría
+   * SIN NINGÚN MENSAJE: pedir una columna que no existe devuelve 42703 y ese
+   * error se lleva la consulta entera.
+   */
+  if (errMsg?.code === "42703") {
+    ({ data: msgs, error: errMsg } = await traer(true, true, false));
+  }
+
+  /*
+   * Dos migraciones opcionales, dos reintentos. PGRST200 es «no existe esa
+   * relación»: falta la tabla `reacciones`. 42703 son las columnas de
+   * archivos. Cada una se cae por su lado para que faltar una no arrastre a la
+   * otra.
+   */
+  if (errMsg?.code === "PGRST200") {
+    ({ data: msgs, error: errMsg } = await traer(true, false));
+  }
+  if (errMsg?.code === "42703") {
+    ({ data: msgs, error: errMsg } = await traer(false, true));
+    if (errMsg?.code === "PGRST200") ({ data: msgs, error: errMsg } = await traer(false, false));
+  }
+
+  if (errMsg) return { mensajes: [], error: errMsg.message };
+
+  // Se dan vuelta: la consulta los trajo del más nuevo al más viejo.
+  return { mensajes: comoLosLee(msgs ?? []), error: null };
 }
 
 /** Hasta cuántos días atrás se miran las alertas del agente. */
@@ -429,7 +441,7 @@ const DIAS_DE_ALERTAS = 7;
  * alertas: la pestaña queda vacía y la bandeja sigue andando.
  */
 async function alertasDelAgente(
-  supabase: NonNullable<Awaited<ReturnType<typeof getServerClient>>>,
+  supabase: Cliente,
   soloIds?: readonly number[],
 ): Promise<Map<number, NonNullable<Conversacion["alertaAgente"]>>> {
   const fuera = new Map<number, NonNullable<Conversacion["alertaAgente"]>>();
