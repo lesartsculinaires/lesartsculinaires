@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { PAUSA_PARA_INTERRUMPIR_MS, type LlamadaEnVivo } from "@/lib/llamadas";
+import { PAUSA_PARA_INTERRUMPIR_MS, SEGUNDOS_QUE_SUENA, yaTermino, type LlamadaEnVivo } from "@/lib/llamadas";
 import { marcaEnElNavegador } from "@/lib/marca/navegador";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getBrowserClient } from "@/lib/supabase/browser";
@@ -315,7 +315,23 @@ export function useLlamadaEnVivo(): EnVivoDeLlamadas {
           "call_id, telefono, conversacion_id, vendedor_id, nombre, direccion, " +
             "estado, atendida_por, sdp_remoto, sdp_tipo, creado_en",
         )
-        .in("estado", ["sonando", "contestando", "en_curso"])
+        /*
+         * Las que de verdad pueden estar vivas (14/12/2026).
+         *
+         * Antes decía `.in("estado", ["sonando", …])` sin fecha, y una fila
+         * que quedó en «sonando» porque el aviso de corte nunca llegó —pasó con
+         * la del 14/12 a las 11:21— salía primera en CADA pregunta del día. La
+         * tarjeta ya la escondía por vieja (`quedoColgada`), pero la pantalla
+         * se quedaba agarrada a ella, y cuando entraba una llamada nueva sin
+         * que llegara el aviso por websocket —justo el caso para el que existe
+         * esta pregunta— no aparecía. Ahora una «sonando» cuenta sólo dentro
+         * del plazo en que Meta la puede tener sonando.
+         */
+        .or(
+          `estado.in.(contestando,en_curso),and(estado.eq.sonando,creado_en.gte.${new Date(
+            Date.now() - SEGUNDOS_QUE_SUENA * 1000,
+          ).toISOString()})`,
+        )
         .order("creado_en", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -354,7 +370,17 @@ export function useLlamadaEnVivo(): EnVivoDeLlamadas {
          * abierto—.
          */
         if (antes == null) return l;
-        if (antes.callId !== l.callId) return antes;
+        if (antes.callId !== l.callId) {
+          /*
+           * Otra llamada: se queda la de pantalla SÓLO si alguien la está
+           * contestando o hablando (14/12/2026). Si la de pantalla ya terminó o
+           * quedó colgada —sonando sin aviso de corte—, se reemplaza: antes se
+           * quedaba igual, y una llamada nueva que no llegaba por websocket no
+           * aparecía nunca.
+           */
+          const hablando = antes.estado === "contestando" || antes.estado === "en_curso";
+          return hablando && !yaTermino(antes) ? antes : l;
+        }
         // La misma: se acepta lo nuevo, que puede traer el SDP o quién la agarró.
         return l;
       });
