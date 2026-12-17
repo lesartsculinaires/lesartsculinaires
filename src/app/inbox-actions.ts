@@ -1995,7 +1995,7 @@ export async function aceptarSolicitud(conversacionId: number): Promise<{ ok: bo
   if (!supabase || !user) return { ok: false, error: "Sesión no válida. Volvé a iniciar sesión." };
   const { data, error } = await supabase
     .from("conversaciones")
-    .update({ solicitud: false })
+    .update({ solicitud: false, solicitud_oculta: false })
     .eq("id", conversacionId)
     .select("id");
   if (error) return { ok: false, error: error.message };

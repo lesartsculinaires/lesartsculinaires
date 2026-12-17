@@ -688,6 +688,11 @@ export interface Conversacion {
    */
   solicitud?: boolean;
   /**
+   * Solicitud oculta de Instagram (17/12/2026): el chat estaba en la carpeta
+   * que Instagram filtra como posible spam. Es también una solicitud.
+   */
+  solicitudOculta?: boolean;
+  /**
    * La alerta del agente IA que nadie atendió todavía: el cliente dejó de
    * contestar en un momento que importa y el agente pidió que alguien lo mire.
    * Se apaga cuando una persona del equipo le escribe al cliente. Ver

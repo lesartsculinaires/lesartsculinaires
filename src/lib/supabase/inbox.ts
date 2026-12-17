@@ -85,6 +85,8 @@ export async function fetchInbox(
   const MODO = ", agente_modo";
   /** Solicitud de mensaje (14/12/2026). La capa más nueva: va primera. */
   const SOLICITUD = ", solicitud";
+  /** Solicitud oculta de Instagram (17/12/2026). Más nueva todavía: primera. */
+  const OCULTA = ", solicitud_oculta";
   const MARCAS = ", no_leida, fijada, silenciada";
   const PERMISO =
     ", llamada_permiso_hasta, llamada_permiso_pedido_en, llamada_permiso_respuesta" +
@@ -161,6 +163,7 @@ export async function fetchInbox(
   let extras = "";
   let error = null;
   for (const cand of [
+    OCULTA + SOLICITUD + MODO + AGENTE + IDENTIDAD + MARCAS + PERMISO,
     SOLICITUD + MODO + AGENTE + IDENTIDAD + MARCAS + PERMISO,
     MODO + AGENTE + IDENTIDAD + MARCAS + PERMISO,
     AGENTE + IDENTIDAD + MARCAS + PERMISO,
@@ -271,6 +274,7 @@ export async function fetchInbox(
           : null,
       alertaAgente: alertas.get(Number(c.id)) ?? null,
       solicitud: c.solicitud === true,
+      solicitudOculta: c.solicitud_oculta === true,
     })),
     mensajes,
     faltaMigracion: false,

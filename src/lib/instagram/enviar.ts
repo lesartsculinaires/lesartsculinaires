@@ -522,3 +522,104 @@ export async function usuarioDeLaCuenta(): Promise<string | null> {
   });
   return usuario ? `@${usuario.replace(/^@/, "")}` : null;
 }
+
+/** Un chat de la carpeta de ocultas, tal como lo devuelve Meta. */
+export interface ConversacionOculta {
+  /** El IGSID de la persona. */
+  igsid: string;
+  usuario: string | null;
+  mensajes: { mid: string; texto: string | null; deLaMarca: boolean; enviadoEn: Date }[];
+}
+
+/**
+ * Las «solicitudes ocultas» de Instagram (17/12/2026): las conversaciones que
+ * Instagram filtró como posible spam. Meta no avisa por el webhook cuando un
+ * mensaje cae ahí, así que se las pide con la lista de conversaciones de la
+ * carpeta `spam`.
+ *
+ * Ese parámetro (`folder`) está en la referencia de Meta sin valores
+ * documentados; `spam` es el que reportan quienes lo usan. Si Meta lo rechaza,
+ * se devuelve el error tal cual para dejarlo anotado: es la forma de saber,
+ * sin adivinar, si Meta entrega las ocultas o no.
+ */
+export async function conversacionesOcultas(): Promise<{
+  ok: boolean;
+  conversaciones: ConversacionOculta[];
+  error: string | null;
+}> {
+  const token = env("INSTAGRAM_TOKEN");
+  const cuenta = env("INSTAGRAM_ACCOUNT_ID");
+  if (!token) return { ok: false, conversaciones: [], error: "Falta INSTAGRAM_TOKEN en el servidor." };
+  const servidor = base();
+  const conInstagramLogin = servidor.includes("graph.instagram.com") || !cuenta;
+  const quien = conInstagramLogin ? "me" : cuenta;
+
+  try {
+    // El id de la cuenta de Instagram de la marca, para saber qué mensajes
+    // son nuestros y quién es la otra persona de cada chat.
+    const propio = conInstagramLogin
+      ? textoLimpio((await leerDeMeta(`${servidor}/me?fields=user_id`, token))?.user_id)
+      : textoLimpio(
+          ((await leerDeMeta(`${servidor}/${cuenta}?fields=instagram_business_account{id}`, token))
+            ?.instagram_business_account as Record<string, unknown> | undefined)?.id,
+        );
+
+    const url =
+      `${servidor}/${quien}/conversations?platform=instagram&folder=spam&limit=50` +
+      `&fields=${encodeURIComponent("participants,updated_time,messages.limit(20){id,message,from,created_time}")}`;
+    const r = await fetch(url, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    const cuerpo = (await r.json().catch(() => null)) as
+      | { data?: unknown[]; error?: { code?: number; message?: string } }
+      | null;
+    if (!r.ok) {
+      return {
+        ok: false,
+        conversaciones: [],
+        error: `Meta contestó ${r.status}: ${cuerpo?.error?.message ?? "sin detalle"}`,
+      };
+    }
+
+    const salida: ConversacionOculta[] = [];
+    for (const crudo of cuerpo?.data ?? []) {
+      const c = (crudo ?? {}) as Record<string, unknown>;
+      const participantes = ((c.participants as Record<string, unknown> | undefined)?.data ?? []) as Record<
+        string,
+        unknown
+      >[];
+      const otro = participantes.find((p) => textoLimpio(p.id) && textoLimpio(p.id) !== propio);
+      const igsid = textoLimpio(otro?.id);
+      if (!igsid) continue;
+
+      const mensajes = (((c.messages as Record<string, unknown> | undefined)?.data ?? []) as Record<string, unknown>[])
+        .map((m) => {
+          const de = textoLimpio((m.from as Record<string, unknown> | undefined)?.id);
+          const mid = textoLimpio(m.id);
+          const cuando = textoLimpio(m.created_time);
+          return mid
+            ? {
+                mid,
+                texto: textoLimpio(m.message),
+                deLaMarca: de != null && de !== igsid,
+                enviadoEn: cuando ? new Date(cuando) : new Date(),
+              }
+            : null;
+        })
+        .filter((m): m is NonNullable<typeof m> => m != null)
+        // Meta las da de la más nueva a la más vieja; se guardan en orden.
+        .sort((a, b) => a.enviadoEn.getTime() - b.enviadoEn.getTime());
+
+      salida.push({ igsid, usuario: textoLimpio(otro?.username), mensajes });
+    }
+    return { ok: true, conversaciones: salida, error: null };
+  } catch (e) {
+    return {
+      ok: false,
+      conversaciones: [],
+      error: `No se pudo hablar con Meta: ${e instanceof Error ? e.message : String(e)}`,
+    };
+  }
+}

@@ -50,6 +50,7 @@ import { coincideHilo, hayBusqueda } from "@/lib/buscarEnBandeja";
 import { AccionesDelHilo } from "@/components/modules/AccionesDelHilo";
 import { ModoDelAgente } from "@/components/modules/ModoDelAgente";
 import { useMarca } from "@/components/marca/MarcaContexto";
+import { revisarSolicitudesOcultas, type RevisionOcultas } from "@/app/ocultas-actions";
 import { CLAVE_ACADEMICO, CanalesDeLaBandeja } from "@/components/modules/CanalesDeLaBandeja";
 import { esDelArea, type Area } from "@/lib/areas";
 import { GrabadorDeVoz } from "@/components/modules/GrabadorDeVoz";
@@ -315,6 +316,13 @@ export function Inbox({
   const [soloMonitoreo, setSoloMonitoreo] = useState(false);
   /** «Solicitudes» (14/12/2026): primer mensaje de alguien nuevo por Instagram o Messenger, sin anuncio. */
   const [soloSolicitudes, setSoloSolicitudes] = useState(false);
+  /*
+   * Las vistas propias de Instagram (17/12/2026), como en la app: «General» es
+   * todo Instagram junto —activas, solicitudes, ocultas y archivadas— para
+   * revisar que no se pierda nadie, y «Solicitudes ocultas» las que Instagram
+   * filtró como posible spam. Sólo con la sección de Instagram abierta.
+   */
+  const [vistaIg, setVistaIg] = useState<null | "general" | "ocultas">(null);
   /*
    * «Entrenamiento Mathieu» (27/11/2026): el chat fijo para enseñarle al
    * agente. `resumenEnt` dice si quien mira puede usarlo (Raquel, Alexandra y
@@ -698,7 +706,7 @@ export function Inbox({
     setAbiertos(new Set());
     setPorVendedor(null);
     setSoloSinAsignar(false);
-    setSoloPendientes(false); setSoloSolicitudes(false);
+    setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null);
     setVerArchivadas(false);
     setVerTodas(true);
   }, [abrirHilo]);
@@ -777,6 +785,9 @@ export function Inbox({
              * Al borrar el texto, los filtros vuelven a mandar.
              */
             (buscando ||
+              (vistaIg === "general" && c.canal === "instagram" && esDelArea(area, c.vendedorId, academicos)) ||
+              (vistaIg === "ocultas" && c.canal === "instagram" && c.solicitudOculta === true) ||
+              (vistaIg == null &&
               // `verTodas` ignora el archivado: es «todos los chats», que es
               // distinto de las activas y de las archivadas por separado.
               // Con un día elegido manda el día: una conversación contestada
@@ -791,7 +802,7 @@ export function Inbox({
                    * «Activas» y de las demás de trabajo hasta que alguien las
                    * acepta o les contesta. «Todas» y «Archivadas» las muestran.
                    */
-                  (soloSolicitudes ? c.solicitud === true : verTodas || verArchivadas || c.solicitud !== true) &&
+                  (soloSolicitudes ? c.solicitud === true && c.solicitudOculta !== true : verTodas || verArchivadas || c.solicitud !== true) &&
                   (!soloSinAsignar || c.vendedorId == null) &&
                   (!soloPendientes || estaPendiente(c)) &&
                   (!soloMonitoreo || c.alertaAgente != null) &&
@@ -803,7 +814,7 @@ export function Inbox({
                 (porEtiqueta == null || c.etiquetaIds.includes(porEtiqueta)) &&
                 (clientesDeLaBase == null || (c.clienteId != null && clientesDeLaBase.has(c.clienteId))) &&
                 (clientesDelEnvioPuesto == null ||
-                  (c.clienteId != null && clientesDelEnvioPuesto.has(c.clienteId))))) &&
+                  (c.clienteId != null && clientesDelEnvioPuesto.has(c.clienteId)))))) &&
             (!buscando || coincideHilo(c, busqueda, nombreEnElCrm(c.clienteId))),
         )
         /*
@@ -819,7 +830,7 @@ export function Inbox({
          * nueva que no importa, que es justo el problema que fijar resuelve.
          */
         .sort((a, b) => Number(b.fijada) - Number(a.fijada)),
-    [conversaciones, verArchivadas, verTodas, soloSinAsignar, soloPendientes, soloMonitoreo, soloSolicitudes, porVendedor, abiertos, porEtiqueta, buscando, busqueda, nombreEnElCrm, contestadasIds, clientesDeLaBase, clientesDelEnvioPuesto, academicos, area],
+    [conversaciones, verArchivadas, verTodas, soloSinAsignar, soloPendientes, soloMonitoreo, soloSolicitudes, vistaIg, porVendedor, abiertos, porEtiqueta, buscando, busqueda, nombreEnElCrm, contestadasIds, clientesDeLaBase, clientesDelEnvioPuesto, academicos, area],
   );
 
   /** Cuántos hilos hay de cada red, para la fila de pestañas. */
@@ -882,9 +893,42 @@ export function Inbox({
 
   /** Cuántas solicitudes esperan que alguien las acepte o les conteste. */
   const solicitudes = useMemo(
-    () => delArea.filter((c) => !c.archivada && c.solicitud === true).length,
+    () => delArea.filter((c) => !c.archivada && c.solicitud === true && c.solicitudOculta !== true).length,
     [delArea],
   );
+  /** Las ocultas de Instagram que nadie aceptó todavía. */
+  const ocultas = useMemo(
+    () => conversaciones.filter((c) => c.canal === "instagram" && c.solicitudOculta === true).length,
+    [conversaciones],
+  );
+  /** La sección de Instagram, sola, está abierta: ahí van sus vistas propias. */
+  const soloInstagram = abiertos.size === 1 && abiertos.has("instagram");
+  useEffect(() => {
+    if (!soloInstagram) setVistaIg(null);
+  }, [soloInstagram]);
+
+  /*
+   * Al abrir Instagram se le piden a Meta las ocultas (el servidor no vuelve a
+   * preguntar si lo hizo hace menos de diez minutos). Si trajo chats nuevos,
+   * se recarga la bandeja para que aparezcan.
+   */
+  const [revisionOcultas, setRevisionOcultas] = useState<RevisionOcultas | null>(null);
+  const [buscandoOcultas, setBuscandoOcultas] = useState(false);
+  const refrescarOcultasRef = useRef(onRefrescar);
+  refrescarOcultasRef.current = onRefrescar;
+  const buscarOcultas = useCallback((forzar: boolean) => {
+    setBuscandoOcultas(true);
+    void revisarSolicitudesOcultas(forzar)
+      .then((r) => {
+        setRevisionOcultas(r);
+        if (r.nuevas > 0 || forzar) refrescarOcultasRef.current();
+      })
+      .catch(() => {})
+      .finally(() => setBuscandoOcultas(false));
+  }, []);
+  useEffect(() => {
+    if (soloInstagram) buscarOcultas(false);
+  }, [soloInstagram, buscarOcultas]);
   /** La pestaña se ofrece donde hay Instagram o Messenger. */
   const hayRedesDeMeta = useMemo(
     () => solicitudes > 0 || delArea.some((c) => c.canal === "instagram" || c.canal === "messenger"),
@@ -2082,10 +2126,10 @@ export function Inbox({
         <div style={{ ...th, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <button
             type="button"
-            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
-            style={pestana(!verTodas && !verArchivadas && !soloSinAsignar && !soloPendientes && !soloMonitoreo && !soloSolicitudes, accent)}
+            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            style={pestana(!verTodas && !verArchivadas && !soloSinAsignar && !soloPendientes && !soloMonitoreo && !soloSolicitudes && vistaIg == null, accent)}
           >
-            {t("Activas")}
+            {soloInstagram ? t("Principal") : t("Activas")}
           </button>
           {/*
             PENDIENTES, y va segunda.
@@ -2103,14 +2147,14 @@ export function Inbox({
             type="button"
             onClick={() => {
               setSoloPendientes(true);
-              setSoloSolicitudes(false);
+              setSoloSolicitudes(false); setVistaIg(null);
               setSoloMonitoreo(false);
               setDiaContestadas(null);
               setVerArchivadas(false);
               setSoloSinAsignar(false);
               setVerTodas(false);
             }}
-            style={pestana(soloPendientes, accent)}
+            style={pestana(soloPendientes && vistaIg == null, accent)}
           >
             {t("Pendientes")}
             {pendientes > 0 && (
@@ -2136,8 +2180,8 @@ export function Inbox({
           {area !== "academico" && (
           <button
             type="button"
-            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(true); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
-            style={pestana(!verTodas && !verArchivadas && soloSinAsignar, accent)}
+            onClick={() => { setVerArchivadas(false); setSoloSinAsignar(true); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            style={pestana(!verTodas && !verArchivadas && soloSinAsignar && vistaIg == null, accent)}
           >
             {t("Sin asignar")}
             {sinAsignar > 0 && (
@@ -2183,7 +2227,7 @@ export function Inbox({
                 setSoloSinAsignar(false);
                 setVerTodas(false);
               }}
-              style={pestana(soloSolicitudes, accent)}
+              style={pestana(soloSolicitudes && vistaIg == null, accent)}
             >
               {t("Solicitudes")}
               {solicitudes > 0 && (
@@ -2207,6 +2251,60 @@ export function Inbox({
             </button>
           )}
           {/*
+            GENERAL Y SOLICITUDES OCULTAS (17/12/2026), sólo en Instagram.
+            ------------------------------------------------------------------
+            Como en la app de Instagram. «General» junta todo Instagram en una
+            lista para revisar que no se pierda nadie. «Solicitudes ocultas»
+            son las que Instagram filtró como posible spam: el CRM se las pide
+            a Meta, porque Meta no avisa cuando caen ahí.
+          */}
+          {soloInstagram && (
+            <button
+              type="button"
+              data-pestana-general
+              onClick={() => {
+                setSoloSolicitudes(false); setSoloPendientes(false); setSoloMonitoreo(false);
+                setDiaContestadas(null); setVerArchivadas(false); setSoloSinAsignar(false); setVerTodas(false);
+                setVistaIg("general");
+              }}
+              style={pestana(vistaIg === "general", accent)}
+            >
+              {t("General")}
+            </button>
+          )}
+          {soloInstagram && (
+            <button
+              type="button"
+              data-pestana-ocultas
+              onClick={() => {
+                setSoloSolicitudes(false); setSoloPendientes(false); setSoloMonitoreo(false);
+                setDiaContestadas(null); setVerArchivadas(false); setSoloSinAsignar(false); setVerTodas(false);
+                setVistaIg("ocultas");
+              }}
+              style={pestana(vistaIg === "ocultas", accent)}
+            >
+              {t("Solicitudes ocultas")}
+              {ocultas > 0 && (
+                <span
+                  data-ocultas={ocultas}
+                  style={{
+                    minWidth: 17,
+                    padding: "0 5px",
+                    borderRadius: 9,
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    lineHeight: "16px",
+                    textAlign: "center",
+                    background: vistaIg === "ocultas" ? "rgba(255,255,255,0.25)" : "#E8590C",
+                    color: "#fff",
+                  }}
+                >
+                  {ocultas}
+                </span>
+              )}
+            </button>
+          )}
+          {/*
             MONITOREO AGENTE (26/11/2026).
             ------------------------------------------------------------------
             Los chats donde el agente IA avisó que el cliente necesita atención
@@ -2219,13 +2317,13 @@ export function Inbox({
             data-pestana-monitoreo
             onClick={() => {
               setSoloMonitoreo(true);
-              setSoloPendientes(false); setSoloSolicitudes(false);
+              setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null);
               setDiaContestadas(null);
               setVerArchivadas(false);
               setSoloSinAsignar(false);
               setVerTodas(false);
             }}
-            style={pestana(soloMonitoreo, accent)}
+            style={pestana(soloMonitoreo && vistaIg == null, accent)}
           >
             🤖 {t("Monitoreo Agente")}
             {conAlerta > 0 && (
@@ -2249,20 +2347,75 @@ export function Inbox({
           </button>
           <button
             type="button"
-            onClick={() => { setVerArchivadas(true); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
-            style={pestana(!verTodas && verArchivadas, accent)}
+            onClick={() => { setVerArchivadas(true); setSoloSinAsignar(false); setVerTodas(false); setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            style={pestana(!verTodas && verArchivadas && vistaIg == null, accent)}
           >
             {t("Archivadas")}
           </button>
           <button
             type="button"
-            onClick={() => { setVerTodas(true); setSoloSinAsignar(false); setSoloPendientes(false); setSoloSolicitudes(false); setSoloMonitoreo(false); setDiaContestadas(null); }}
-            style={pestana(verTodas, accent)}
+            onClick={() => { setVerTodas(true); setSoloSinAsignar(false); setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null); setSoloMonitoreo(false); setDiaContestadas(null); }}
+            style={pestana(verTodas && vistaIg == null, accent)}
           >
             {t("Todas")}
           </button>
 
           <span style={{ flex: 1 }} />
+
+          {/*
+            Qué contestó Meta la última vez que se le pidieron las ocultas, en
+            su propio renglón (order) debajo de las pestañas. Si Meta no las
+            entrega, se dice acá con su error: así nadie cree que no hay
+            ocultas cuando lo que pasa es que Meta no las manda.
+          */}
+          {vistaIg === "ocultas" && (
+            <div
+              data-revision-ocultas
+              style={{
+                order: 99,
+                flexBasis: "100%",
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 11.5,
+                color: revisionOcultas && !revisionOcultas.ok ? "#9E2F29" : T.muted,
+              }}
+            >
+              <span style={{ flex: 1, minWidth: 180 }}>
+                {buscandoOcultas
+                  ? t("Preguntándole a Meta por las solicitudes ocultas…")
+                  : !revisionOcultas
+                    ? t("Todavía no se le preguntó a Meta.")
+                    : revisionOcultas.ok
+                      ? `${t("Revisado con Meta")} ${
+                          revisionOcultas.revisadoEn
+                            ? new Date(revisionOcultas.revisadoEn).toLocaleTimeString("es-SV", { hour: "2-digit", minute: "2-digit" })
+                            : ""
+                        } · ${revisionOcultas.encontradas} ${t("en la carpeta de ocultas")}`
+                      : `${t("Meta no entregó las ocultas")}: ${revisionOcultas.error ?? ""}`}
+              </span>
+              <button
+                type="button"
+                data-buscar-ocultas
+                disabled={buscandoOcultas}
+                onClick={() => buscarOcultas(true)}
+                style={{
+                  height: 24,
+                  padding: "0 10px",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  borderRadius: 12,
+                  border: `1px solid ${T.border}`,
+                  background: T.surface,
+                  color: T.ink,
+                  cursor: buscandoOcultas ? "default" : "pointer",
+                }}
+              >
+                {t("Buscar ahora")}
+              </button>
+            </div>
+          )}
 
           {reglas?.ver && <BotonReglas accent={accent} />}
 
@@ -2302,7 +2455,7 @@ export function Inbox({
               setVerArchivadas(false);
               setVerTodas(true);
               setSoloSinAsignar(false);
-              setSoloPendientes(false); setSoloSolicitudes(false);
+              setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null);
               setPorEtiqueta(null);
               setPorVendedor(null);
               setAbierta(id);
@@ -2656,7 +2809,7 @@ export function Inbox({
               onChange={(e) => {
                 setDiaContestadas(e.target.value || null);
                 // Con un día puesto, las pestañas de trabajo no aplican.
-                setSoloPendientes(false); setSoloSolicitudes(false);
+                setSoloPendientes(false); setSoloSolicitudes(false); setVistaIg(null);
                 setSoloSinAsignar(false);
               }}
               style={{
@@ -2800,7 +2953,11 @@ export function Inbox({
                 días —la bandeja mezcla los canales— y nombrar uno solo ahí
                 volvería a mentir, esta vez al revés.
               */}
-              {soloSolicitudes
+              {vistaIg === "ocultas"
+                ? t("No hay solicitudes ocultas: Instagram no filtró ningún chat como posible spam.")
+                : vistaIg === "general"
+                ? t("Todavía no ha escrito nadie por Instagram.")
+                : soloSolicitudes
                 ? t("No hay solicitudes: nadie nuevo escribió por Instagram ni Messenger sin venir de un anuncio.")
                 : soloMonitoreo
                 ? t("No hay alertas del agente sin atender.")
@@ -3524,8 +3681,17 @@ export function Inbox({
                 }}
               >
                 <span style={{ flex: 1, minWidth: 200 }}>
-                  📩 <b>{t("Solicitud de mensaje")}</b>:{" "}
-                  {t("es la primera vez que esta persona escribe y no viene de un anuncio. Acéptala para pasarla a la bandeja; contestarle también la acepta.")}
+                  {actual.solicitudOculta ? (
+                    <>
+                      🙈 <b>{t("Solicitud oculta")}</b>:{" "}
+                      {t("Instagram filtró este chat como posible spam. Revísalo y acéptalo si es un cliente; contestarle también lo acepta.")}
+                    </>
+                  ) : (
+                    <>
+                      📩 <b>{t("Solicitud de mensaje")}</b>:{" "}
+                      {t("es la primera vez que esta persona escribe y no viene de un anuncio. Acéptala para pasarla a la bandeja; contestarle también la acepta.")}
+                    </>
+                  )}
                 </span>
                 <button
                   type="button"

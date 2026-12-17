@@ -83,6 +83,8 @@ let permiteHumanAgent = false;
  * «Meta no da nada» no tienen que enterarse de que hay dos puertas.
  */
 let permiteHilos = false;
+/** Si la carpeta de ocultas contesta con error (17/12/2026). */
+let ocultasFalla = false;
 
 /** Cada consulta de perfil que llegó. Ver más abajo por qué no va en `recibidos`. */
 const perfilesPedidos = [];
@@ -240,6 +242,65 @@ const servidor = http.createServer((req, res) => {
    * cerrada, que es justo el caso real. Si las dos fueran siempre juntas, la
    * prueba del nombre dejaría de probar nada.
    */
+  /*
+   * LAS SOLICITUDES OCULTAS (17/12/2026): la carpeta de spam de Instagram.
+   *
+   *     GET /v21.0/{pagina}/conversations?platform=instagram&folder=spam
+   *
+   * Dos chats: uno de alguien nuevo y otro de alguien a quien la marca ya le
+   * contestó (ese no se esconde). `POST /__ocultas-falla` hace que Meta
+   * conteste con error, para probar que el CRM lo dice en vez de callar.
+   */
+  if (req.method === "POST" && req.url.startsWith("/__ocultas-falla")) {
+    ocultasFalla = !ocultasFalla;
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ falla: ocultasFalla }));
+    return;
+  }
+  if (
+    req.method === "GET" &&
+    /^\/v[\d.]+\/(\d+|me)\/conversations\?/.test(req.url) &&
+    new URL(req.url, "http://x").searchParams.get("folder") === "spam"
+  ) {
+    if (ocultasFalla) {
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "(#100) Invalid folder", type: "OAuthException", code: 100 } }));
+      return;
+    }
+    const propio = "17841499999999999";
+    const hace = (min) => new Date(Date.now() - min * 60000).toISOString();
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(
+      JSON.stringify({
+        data: [
+          {
+            id: "aWdfZAoculta1",
+            updated_time: hace(5),
+            participants: { data: [{ id: propio, username: "lesarts_banco" }, { id: "17841488800000771", username: "oculta.nueva" }] },
+            messages: {
+              data: [
+                { id: "aWdfZAmid_oculta_2", message: "¿Siguen abiertas las inscripciones?", from: { id: "17841488800000771" }, created_time: hace(5) },
+                { id: "aWdfZAmid_oculta_1", message: "Hola, vi su publicación del diplomado", from: { id: "17841488800000771" }, created_time: hace(6) },
+              ],
+            },
+          },
+          {
+            id: "aWdfZAoculta2",
+            updated_time: hace(30),
+            participants: { data: [{ id: propio, username: "lesarts_banco" }, { id: "17841488800000772", username: "oculta.contestada" }] },
+            messages: {
+              data: [
+                { id: "aWdfZAmid_oculta_4", message: "Con gusto, ¿qué curso te interesa?", from: { id: propio }, created_time: hace(29) },
+                { id: "aWdfZAmid_oculta_3", message: "Info por favor", from: { id: "17841488800000772" }, created_time: hace(30) },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    return;
+  }
+
   const porHilo =
     req.method === "GET" && /^\/v[\d.]+\/(\d+)\/conversations\?/.exec(req.url);
   if (porHilo) {
