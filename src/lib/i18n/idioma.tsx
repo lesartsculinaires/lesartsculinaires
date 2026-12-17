@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
+import { useMarca } from "@/components/marca/MarcaContexto";
 import { EN, MOLDES_EN } from "@/lib/i18n/en";
 import { GALLETA_IDIOMA, type Idioma } from "@/lib/i18n/galleta";
 
@@ -82,8 +83,37 @@ export function IdiomaProvider({ inicial, children }: { inicial: Idioma; childre
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 
+/**
+ * El nombre del agente de IA de la marca (17/12/2026).
+ *
+ * Los textos están escritos con «Mathieu», el agente de LAC. En HC el agente
+ * es Miranda: se cambia el nombre después de traducir, y en inglés también el
+ * «his» que lo acompaña. Así no hay que duplicar cada texto por marca.
+ */
+export const conElAgente = (
+  texto: string,
+  agente: { nombre: string; femenino: boolean },
+): string => {
+  if (agente.nombre === "Mathieu" || !texto.includes("Mathieu")) return texto;
+  let s = texto;
+  if (agente.femenino) {
+    s = s
+      .replace(/\bhis next message\b/g, "her next message")
+      .replace(/\bhe learned\b/g, "she learned")
+      .replace(/Mathieu, el agente IA/g, "Mathieu, la agente IA");
+  }
+  return s.replace(/Mathieu/g, agente.nombre);
+};
+
 /** `const t = useT();` y después `t("Texto en castellano")`. */
-export const useT = () => useContext(Contexto).t;
+export const useT = () => {
+  const t = useContext(Contexto).t;
+  const { agente } = useMarca();
+  return useMemo(
+    () => (agente.nombre === "Mathieu" ? t : (es: string) => conElAgente(t(es), agente)),
+    [t, agente],
+  );
+};
 
 /** El idioma actual y cómo cambiarlo, para el selector. */
 export const useIdioma = () => {

@@ -84,6 +84,12 @@ export interface Marca {
    * base de HC tiene la columna `agente_activo` pero ningún agente detrás.
    */
   tieneAgenteIa: boolean;
+  /**
+   * Cómo se llama el agente de IA de la marca en la pantalla (17/12/2026):
+   * Mathieu en LAC, Miranda en HC. Los textos del CRM están escritos con
+   * «Mathieu»; `useT` los cambia por este nombre en la marca que no es LAC.
+   */
+  agente: { nombre: string; femenino: boolean };
 }
 
 export const MARCAS: Record<ClaveMarca, Marca> = {
@@ -118,6 +124,7 @@ export const MARCAS: Record<ClaveMarca, Marca> = {
     ejemploPrograma: "Diplomado de Cocina",
     plantillaSubeElChat: true,
     tieneAgenteIa: true,
+    agente: { nombre: "Mathieu", femenino: false },
   },
   hc: {
     clave: "hc",
@@ -150,6 +157,7 @@ export const MARCAS: Record<ClaveMarca, Marca> = {
     ejemploPrograma: "Diplomado Internacional de Fashion Design",
     plantillaSubeElChat: false,
     tieneAgenteIa: false,
+    agente: { nombre: "Miranda", femenino: true },
   },
 };
 

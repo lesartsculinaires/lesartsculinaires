@@ -71,7 +71,22 @@ function Subtitulo({ children }: { children: ReactNode }) {
   return <h4 style={{ margin: "18px 0 8px", fontSize: 13, fontWeight: 700, color: TINTA }}>{children}</h4>;
 }
 
-export function VistaMathieu({ m, cabecera }: { m: MetricasMathieu; cabecera?: ReactNode }) {
+export function VistaMathieu({
+  m,
+  cabecera,
+  agente = "Mathieu, el agente IA",
+  entrenamiento = "Entrenamiento Mathieu",
+  marca = "LAC",
+}: {
+  m: MetricasMathieu;
+  cabecera?: ReactNode;
+  /** Cómo se nombra al agente en el título (Miranda en HC, 17/12/2026). */
+  agente?: string;
+  /** Cómo se llama su chat de entrenamiento en el Inbox. */
+  entrenamiento?: string;
+  /** Las siglas de la marca, para «los chats de LAC». */
+  marca?: string;
+}) {
   const maxSemana = Math.max(1, ...m.semanas.map((s) => s.mensajes));
   const maxMes = Math.max(1, ...m.meses.map((x) => x.mensajes));
   const porChat = mensajesPorChat(m);
@@ -80,8 +95,8 @@ export function VistaMathieu({ m, cabecera }: { m: MetricasMathieu; cabecera?: R
     <section data-mathieu style={{ background: SUPERFICIE, border: `1px solid ${BORDE}`, borderRadius: 12, padding: 18 }}>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: TINTA }}>🤖 Mathieu, el agente IA · {nombreDeMes(m.mes)}</h3>
-          <p style={{ margin: "2px 0 0", fontSize: 12, color: SUAVE }}>Lo que contestó en los chats de LAC y lo que se le enseñó para mejorar sus respuestas.</p>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: TINTA }}>🤖 {agente} · {nombreDeMes(m.mes)}</h3>
+          <p style={{ margin: "2px 0 0", fontSize: 12, color: SUAVE }}>Lo que contestó en los chats de {marca} y lo que se le enseñó para mejorar sus respuestas.</p>
         </div>
         {cabecera}
       </div>
@@ -122,7 +137,7 @@ export function VistaMathieu({ m, cabecera }: { m: MetricasMathieu; cabecera?: R
       <Subtitulo>Cambios de respuesta para entrenarlo</Subtitulo>
       {m.ultimos.length === 0 ? (
         <p style={{ margin: 0, fontSize: 12.5, color: SUAVE }}>
-          Todavía no hay cambios. Se hacen en el Inbox, en «Entrenamiento Mathieu».
+          Todavía no hay cambios. Se hacen en el Inbox, en «{entrenamiento}».
         </p>
       ) : (
         <div data-mathieu-cambios style={{ display: "flex", flexDirection: "column", gap: 10 }}>

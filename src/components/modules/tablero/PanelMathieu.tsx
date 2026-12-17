@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 
 import { metricasDeMathieu } from "@/app/entrenamiento-actions";
+import { useMarca } from "@/components/marca/MarcaContexto";
 import { TrabajoDelAgente } from "@/components/modules/tablero/TrabajoDelAgente";
 import { VistaMathieu } from "@/components/modules/tablero/VistaMathieu";
 import type { MetricasMathieu } from "@/lib/agente/metricas";
@@ -22,6 +23,7 @@ const mesMas = (mes: string, n: number) => {
 };
 
 export function PanelMathieu() {
+  const marca = useMarca();
   const hoy = hoyEnSalvador();
   const esteMes = primeroDelMes(hoy);
   const [mes, setMes] = useState(esteMes);
@@ -64,6 +66,9 @@ export function PanelMathieu() {
     <div style={{ marginBottom: 18 }}>
       <VistaMathieu
         m={m}
+        agente={`${marca.agente.nombre}, ${marca.agente.femenino ? "la" : "el"} agente IA`}
+        entrenamiento={`Entrenamiento ${marca.agente.nombre}`}
+        marca={marca.prefijo}
         cabecera={
           <div style={{ display: "flex", gap: 6 }}>
             <button type="button" aria-label="Mes anterior" onClick={() => setMes((x) => mesMas(x, -1))} style={boton}>

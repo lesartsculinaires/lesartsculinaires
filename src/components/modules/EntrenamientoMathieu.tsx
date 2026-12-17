@@ -347,7 +347,7 @@ export function EntrenamientoMathieu({
                       style={{ fontFamily: "inherit", marginTop: 18, width: 17, height: 17, accentColor: MORADO.fuerte }}
                     />
                     <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <span style={{ fontSize: 10.5, fontWeight: 600, color: MORADO.texto }}>🤖 Mathieu · {hora(m.creadoEn)}</span>
+                      <span style={{ fontSize: 10.5, fontWeight: 600, color: MORADO.texto }}>🤖 {t("Mathieu")} · {hora(m.creadoEn)}</span>
                       <span style={{ padding: "8px 11px", borderRadius: 10, fontSize: 12.5, lineHeight: 1.45, whiteSpace: "pre-wrap", background: "#0B2257", color: "#fff" }}>
                         {texto}
                       </span>
