@@ -383,6 +383,8 @@ const servidor = http.createServer((req, res) => {
     const campos = decodeURIComponent(deLaMarca[2]);
     const salida = campos.includes("instagram_business_account")
       ? { instagram_business_account: { id: "17841499999999999", username: "lesarts_banco" } }
+      : campos.includes("name") && campos.includes("username")
+        ? { name: "Les Arts Culinaires (banco)", username: "lesartsculinaires.banco" }
       : campos.includes("username")
         ? { username: "lesarts_banco" }
         : { name: "Les Arts Culinaires (banco)" };

@@ -59,7 +59,17 @@ export async function leerDeMeta(
     cache: "no-store",
   });
   const cuerpo = (await r.json().catch(() => null)) as Record<string, unknown> | null;
-  return r.ok ? cuerpo : null;
+  if (!r.ok) {
+    // El motivo de Meta, sin el token (va en la cabecera, no en la dirección),
+    // para poder saber en los registros por qué una cuenta no se muestra.
+    const error = (cuerpo?.error ?? null) as Record<string, unknown> | null;
+    const sinConsulta = url.replace(/\?.*$/, "");
+    console.warn(
+      `[cuenta de la marca] Meta contestó ${r.status} a ${sinConsulta}: ${String(error?.message ?? "sin detalle")}`,
+    );
+    return null;
+  }
+  return cuerpo;
 }
 
 export const textoLimpio = (v: unknown): string | null =>

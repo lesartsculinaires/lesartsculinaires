@@ -11,6 +11,35 @@
 import { chromium } from "playwright";
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
+import { execSync } from "node:child_process";
+
+const sql = (q) => {
+  const ruta = path.join(os.tmpdir(), `prueba-cuentas-${process.pid}.sql`);
+  fs.writeFileSync(ruta, q, "utf8");
+  fs.chmodSync(ruta, 0o644);
+  try {
+    return execSync(`su postgres -c "psql -h /tmp -p 5511 -d crm -A -t -q -f ${ruta}" 2>&1`, { encoding: "utf8" }).trim();
+  } finally {
+    fs.rmSync(ruta, { force: true });
+  }
+};
+
+/*
+ * Messenger pregunta por la Página que recibió el último mensaje (17/12/2026):
+ * se deja uno reciente, a la Página del banco.
+ */
+const PSID = "7700000000000991";
+const limpiar = () =>
+  sql(`delete from public.mensajes where conversacion_id in (select id from public.conversaciones where identificador = '${PSID}');
+       delete from public.conversaciones where identificador = '${PSID}';`);
+limpiar();
+sql(`insert into public.conversaciones (identificador, nombre_perfil, canal, ultimo_mensaje_en, ultimo_texto)
+       values ('${PSID}', 'Cuenta de la marca', 'messenger', now(), 'Hola');
+     insert into public.mensajes (conversacion_id, wa_id, direccion, tipo, texto, creado_en, payload)
+       select id, 'm_cuenta_de_la_marca', 'entrante', 'text', 'Hola', now(),
+              '{"recipient": {"id": "107321267900000"}, "sender": {"id": "${PSID}"}}'::jsonb
+         from public.conversaciones where identificador = '${PSID}';`);
 
 let f = 0;
 const es = (t, r, e) => {
@@ -57,7 +86,7 @@ const de = async (canal) =>
     : null;
 
 es("Instagram muestra el @usuario de la marca", await de("instagram"), "@lesarts_banco");
-es("Messenger muestra el nombre de la Página", await de("messenger"), "Les Arts Culinaires (banco)");
+es("Messenger muestra el @usuario de la Página que recibe los mensajes", await de("messenger"), "@lesartsculinaires.banco");
 es("WhatsApp no muestra nada nuevo", await de("whatsapp"), null);
 es(
   "la cuenta va en la misma fila que la red",
@@ -79,5 +108,6 @@ es("sigue el @usuario con el CRM en inglés", await de("instagram"), "@lesarts_b
 
 es("sin errores en la página", errores, []);
 await nav.close();
+limpiar();
 console.log(f ? `\n${f} falla(s)` : "\ntodo bien");
 process.exit(f ? 1 : 0);

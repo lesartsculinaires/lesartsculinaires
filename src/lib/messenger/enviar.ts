@@ -21,6 +21,7 @@ import {
 } from "@/lib/meta/perfil";
 import { noLlegamosAMeta } from "@/lib/meta/noLlegamosAMeta";
 import { tokenDePagina } from "@/lib/meta/tokenDePagina";
+import { getAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/marca/servidor";
 import { leerDeMeta, preguntarConMemoria, textoLimpio } from "@/lib/meta/cuentaDeLaMarca";
 
@@ -407,12 +408,49 @@ export async function nombreDeLaPagina(): Promise<string | null> {
   const fijo = textoLimpio(env("MESSENGER_NOMBRE_PAGINA"));
   if (fijo) return fijo;
 
-  const token = elToken();
-  const pagina = laPagina();
-  if (!token || !pagina) return null;
-  const servidor = base();
+  /*
+   * La Página que DE VERDAD recibe los mensajes: la del último mensaje que
+   * entró (17/12/2026). La de las variables puede ser otra —en HC se contesta
+   * desde la Página que recibió, ver `mandar`—, y preguntarle el nombre a una
+   * Página con un token que no es suyo no devuelve nada.
+   */
+  let recibe: string | null = null;
+  try {
+    const admin = getAdminClient();
+    const { data } = admin
+      ? await admin
+          .from("mensajes")
+          .select("payload, conversaciones!inner(canal)")
+          .eq("conversaciones.canal", "messenger")
+          .eq("direccion", "entrante")
+          .not("payload", "is", null)
+          .order("creado_en", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : { data: null };
+    const carga = (data?.payload ?? null) as Record<string, unknown> | null;
+    recibe = textoLimpio((carga?.recipient as Record<string, unknown> | undefined)?.id);
+  } catch {
+    // Sin la base, se usa la de las variables.
+  }
 
-  return preguntarConMemoria(`msn|${servidor}|${pagina}`, async () =>
-    textoLimpio((await leerDeMeta(`${servidor}/${pagina}?fields=name`, token))?.name),
-  );
+  const credencial = await credencialDe("messenger", recibe ?? laPagina());
+  if (!credencial) return null;
+  const servidor = base();
+  const pagina = credencial.pageId;
+
+  return preguntarConMemoria(`msn|${servidor}|${pagina}`, async () => {
+    // El @usuario de la Página si tiene; si no, su nombre.
+    const pedir = async (token: string) => {
+      const d = await leerDeMeta(`${servidor}/${pagina}?fields=name,username`, token);
+      const usuario = textoLimpio(d?.username);
+      return usuario ? `@${usuario.replace(/^@/, "")}` : textoLimpio(d?.name);
+    };
+    // Con el token que hay y, si no alcanza, con el de la Página (el mismo
+    // arreglo que usa el envío: ver `tokenDePagina`).
+    return (
+      (await pedir(credencial.token)) ??
+      (await pedir(await tokenDePagina(credencial.token, pagina, servidor)))
+    );
+  });
 }
