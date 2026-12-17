@@ -771,6 +771,11 @@ export interface Mensaje {
    */
   reaccionable: boolean;
   /**
+   * El nombre de la persona destacada de la marca si ella lo mandó (Alexandra
+   * en LAC, Raquel en HC; 17/12/2026): el Inbox lo pinta de otro color.
+   */
+  autorDestacado?: string | null;
+  /**
    * El archivo que trajo el mensaje, ya guardado en el bucket «whatsapp».
    * Nulo cuando el mensaje no traía o cuando no se pudo bajar —en ese caso
    * `mediaError` dice por qué, que es lo que hace falta saber si después

@@ -168,6 +168,7 @@ export const EN: Record<string, string> = {
   "Enseñar a Mathieu": "Teach Mathieu",
   "Entrenamiento Mathieu": "Mathieu training",
   "Solicitudes": "Requests",
+  "Respondió": "Replied by",
   "Chat bloqueado mientras el agente vende: se desbloquea cuando el agente marca «Necesita atención». Puedes dejar una nota interna para el equipo.": "Chat locked while the agent is selling: it unlocks when the agent marks «Needs attention». You can leave an internal note for the team.",
   "Lleva el seguimiento de este lead. Para las asesoras está bloqueado; dirección puede escribir, y si escribes el agente se hace a un lado.": "It follows up this lead. It is locked for advisors; management can write, and if you write the agent steps aside.",
   "Principal": "Primary",

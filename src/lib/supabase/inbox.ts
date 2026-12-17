@@ -5,6 +5,7 @@ import { getServerClient } from "@/lib/supabase/server";
 import type { Conversacion, Mensaje } from "@/lib/types";
 import { areaDe, fichasAcademicas, sinLeerDelArea, type SinLeerPorFicha } from "@/lib/areas";
 import type { ClaveMarca } from "@/lib/marcas";
+import { personaDestacada, type Destacada } from "@/lib/crm/destacada";
 
 /** El `select` se arma como texto, así que las filas llegan sin tipar. */
 type Fila = Record<string, unknown>;
@@ -368,7 +369,7 @@ async function traerMensajes(
     const base = supabase
       .from("mensajes")
       .select(
-        "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id" +
+        "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id, enviado_por" +
           (conOrigen ? ", origen" : "") +
           (conMedia ? ", media_ruta, media_mime, media_nombre, media_error" : "") +
           (conReacciones ? ", reacciones(emoji, direccion)" : ""),
@@ -425,7 +426,7 @@ async function traerMensajes(
   if (errMsg) return { mensajes: [], error: errMsg.message };
 
   // Se dan vuelta: la consulta los trajo del más nuevo al más viejo.
-  return { mensajes: comoLosLee(msgs ?? []), error: null };
+  return { mensajes: comoLosLee(msgs ?? [], await personaDestacada()), error: null };
 }
 
 /** Hasta cuántos días atrás se miran las alertas del agente. */
@@ -527,7 +528,7 @@ async function alertasDelAgente(
  * para poder quedarse con las últimas, y las devuelve al revés: la pantalla
  * dibuja el hilo de arriba hacia abajo en orden de conversación.
  */
-export function comoLosLee(filas: unknown[]): Mensaje[] {
+export function comoLosLee(filas: unknown[], destacada: Destacada | null = null): Mensaje[] {
   return (filas as unknown as Fila[]).reverse().map((m) => ({
     id: Number(m.id),
     conversacionId: Number(m.conversacion_id),
@@ -554,6 +555,11 @@ export function comoLosLee(filas: unknown[]): Mensaje[] {
     mediaError: m.media_error ? String(m.media_error) : null,
     // De qué anuncio vino. Nulo sin la migración y nulo en casi todos.
     origen: (m.origen as Mensaje["origen"]) ?? null,
+    // Lo mandó la persona destacada de la marca (Alexandra / Raquel).
+    autorDestacado:
+      destacada && m.direccion === "saliente" && String(m.enviado_por ?? "") === destacada.id
+        ? destacada.nombre
+        : null,
   }));
 }
 

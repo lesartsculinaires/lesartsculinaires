@@ -90,6 +90,12 @@ export interface Marca {
    * «Mathieu»; `useT` los cambia por este nombre en la marca que no es LAC.
    */
   agente: { nombre: string; femenino: boolean };
+  /**
+   * La persona del equipo cuyos mensajes se pintan de otro color en el Inbox,
+   * con su nombre arriba (17/12/2026): Alexandra en LAC, Raquel Cienfuegos en
+   * HC. Se busca por el comienzo del nombre en `usuarios`.
+   */
+  destacada: string;
 }
 
 export const MARCAS: Record<ClaveMarca, Marca> = {
@@ -125,6 +131,7 @@ export const MARCAS: Record<ClaveMarca, Marca> = {
     plantillaSubeElChat: true,
     tieneAgenteIa: true,
     agente: { nombre: "Mathieu", femenino: false },
+    destacada: "Alexandra",
   },
   hc: {
     clave: "hc",
@@ -159,6 +166,7 @@ export const MARCAS: Record<ClaveMarca, Marca> = {
     // Desde el 17/12/2026 HC tiene su agente (Miranda) con su base y su n8n.
     tieneAgenteIa: true,
     agente: { nombre: "Miranda", femenino: true },
+    destacada: "Raquel",
   },
 };
 

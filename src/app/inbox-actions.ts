@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NO_CONTESTA, puedeContestar } from "@/lib/supabase/puedeContestar";
+import { personaDestacada } from "@/lib/crm/destacada";
 import { revalidatePath } from "next/cache";
 
 import { abrirOportunidad, altaLead } from "@/lib/crm/altaLead";
@@ -431,7 +432,7 @@ export async function responderConversacion(
  * texto recién mandado no tiene ni una cosa ni la otra.
  */
 const COLUMNAS_DE_LA_BURBUJA =
-  "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id";
+  "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id, enviado_por";
 
 /**
  * Guarda un mensaje saliente y devuelve cómo quedó, o nada si no se pudo leer.
@@ -465,7 +466,7 @@ async function guardarSaliente(
     .select(COLUMNAS_DE_LA_BURBUJA)
     .single();
 
-  if (!r.error) return { mensaje: comoLosLee([r.data])[0] ?? null, error: null };
+  if (!r.error) return { mensaje: comoLosLee([r.data], await personaDestacada())[0] ?? null, error: null };
 
   if (r.error.code === "42501") {
     const plano = await supabase.from("mensajes").insert(fila);
@@ -1940,7 +1941,7 @@ export async function historialDeConversacion(
     supabase
       .from("mensajes")
       .select(
-        "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id" +
+        "id, conversacion_id, direccion, tipo, texto, estado, error, creado_en, privado, wa_id, enviado_por" +
           (conMedia ? ", media_ruta, media_mime, media_nombre, media_error" : "") +
           (conReacciones ? ", reacciones(emoji, direccion)" : ""),
       )
@@ -1959,7 +1960,7 @@ export async function historialDeConversacion(
 
   if (error) return { ok: false, mensajes: [], error: error.message };
 
-  return { ok: true, mensajes: comoLosLee(data ?? []), error: null };
+  return { ok: true, mensajes: comoLosLee(data ?? [], await personaDestacada()), error: null };
 }
 
 /**

@@ -238,6 +238,9 @@ const horaCorta = (iso: string) =>
   dia(iso) === dia(new Date().toISOString()) ? hora(iso) : `${dia(iso)} ${hora(iso)}`;
 
 /** El verde de los chats que lleva el agente IA (26/11/2026). */
+/** El color de los mensajes de la persona destacada (Alexandra / Raquel). */
+const COLOR_DESTACADA = "#0E6B5C";
+
 const AGENTE_VERDE = {
   fondo: "#E8F6EE",
   /** La fila abierta: el mismo verde, más fuerte, para que se note cuál es. */
@@ -3473,7 +3476,13 @@ export function Inbox({
                         maxWidth: "100%",
                         padding: "8px 11px",
                         borderRadius: 10,
-                        background: m.privado ? "#FFF6D6" : mio ? accent : T.surface,
+                        /*
+                          Los de la persona destacada de la marca (Alexandra
+                          en LAC, Raquel en HC) van en verde azulado, con su
+                          nombre arriba (17/12/2026): se distinguen de un
+                          vistazo de los del agente y del resto del equipo.
+                        */
+                        background: m.privado ? "#FFF6D6" : m.autorDestacado ? COLOR_DESTACADA : mio ? accent : T.surface,
                         color: m.privado ? "#8A5200" : mio ? "#fff" : T.ink,
                         border: m.privado
                           ? "1px dashed #C79A2E"
@@ -3489,6 +3498,22 @@ export function Inbox({
                       {m.privado && (
                         <span style={{ display: "block", fontSize: 10, fontWeight: 600, marginBottom: 3 }}>
                           {t("NOTA INTERNA")}
+                        </span>
+                      )}
+                      {m.autorDestacado && !m.privado && (
+                        <span
+                          data-autor-destacado={m.autorDestacado}
+                          style={{
+                            display: "block",
+                            fontSize: 9.5,
+                            fontWeight: 700,
+                            letterSpacing: "0.05em",
+                            textTransform: "uppercase",
+                            marginBottom: 4,
+                            color: "rgba(255,255,255,0.9)",
+                          }}
+                        >
+                          {t("Respondió")} {m.autorDestacado}
                         </span>
                       )}
                       {/*
