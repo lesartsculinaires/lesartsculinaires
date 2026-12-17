@@ -156,7 +156,8 @@ export const MARCAS: Record<ClaveMarca, Marca> = {
     },
     ejemploPrograma: "Diplomado Internacional de Fashion Design",
     plantillaSubeElChat: false,
-    tieneAgenteIa: false,
+    // Desde el 17/12/2026 HC tiene su agente (Miranda) con su base y su n8n.
+    tieneAgenteIa: true,
     agente: { nombre: "Miranda", femenino: true },
   },
 };

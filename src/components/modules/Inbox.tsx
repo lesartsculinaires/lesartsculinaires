@@ -3720,7 +3720,8 @@ export function Inbox({
             )}
 
             {/* Quién contesta este chat, como en Meta (10/12/2026). Sólo
-                donde hay agente: en HC no hay a quién prenderle nada. */}
+                donde hay agente: Mathieu en LAC y, desde el 17/12/2026,
+                Miranda en HC. */}
             {actual.conAgente && marcaDelChat.tieneAgenteIa && (
               <ModoDelAgente
                 key={actual.id}
