@@ -110,6 +110,12 @@ interface Props {
    * frena igual (`puedeContestar`); esto es para que no lo intente.
    */
   soloNotas?: boolean;
+  /**
+   * Dirección (17/12/2026): entra siempre a los chats que atiende el agente.
+   * Al resto del equipo esos chats se le bloquean hasta que el agente marca
+   * «Necesita atención». El servidor lo frena igual (`lib/agente/bloqueo`).
+   */
+  esAdmin?: boolean;
   accent: string;
   /** Para mostrar la etapa y el estado reales del lead de cada conversación. */
   oportunidades: Oportunidad[];
@@ -284,6 +290,7 @@ export function Inbox({
   faltaMigracion,
   puedeResponder,
   soloNotas = false,
+  esAdmin = false,
   accent,
   oportunidades,
   etiquetas,
@@ -558,7 +565,6 @@ export function Inbox({
    */
   const [porEnviar, setPorEnviar] = useState<{ archivo: File; url: string } | null>(null);
   const [notaElegida, setNota] = useState(false);
-  const nota = soloNotas || notaElegida;
   /**
    * El selector de plantillas, abierto a mano con la ventana todavía ABIERTA.
    *
@@ -945,6 +951,29 @@ export function Inbox({
     () => conversaciones.find((c) => c.id === abierta) ?? null,
     [conversaciones, abierta],
   );
+
+  /*
+   * CHAT BLOQUEADO POR EL AGENTE (17/12/2026).
+   *
+   * Mientras el agente de IA lleva el chat, la asesora no le escribe al
+   * cliente: el agente vende hasta cerrar. Se desbloquea cuando el agente pone
+   * la viñeta «Necesita atención» (necesita ayuda o llegó un comprobante que
+   * no puede validar). Dirección entra siempre. La asesora puede dejar notas
+   * internas. Ver `lib/agente/bloqueo.ts`.
+   */
+  const idAtencion = useMemo(
+    () => etiquetas.find((e) => e.nombre.trim().toLowerCase() === "necesita atención")?.id ?? null,
+    [etiquetas],
+  );
+  // Sin la viñeta en la marca no se bloquea: no habría cómo desbloquear.
+  const bloqueadoPorAgente =
+    !esAdmin &&
+    idAtencion != null &&
+    actual?.agenteActivo === true &&
+    !actual.etiquetaIds.includes(idAtencion);
+  /** Sólo notas: por el rol, o porque el agente tiene el chat. */
+  const soloNotasAqui = soloNotas || bloqueadoPorAgente;
+  const nota = soloNotasAqui || notaElegida;
 
   /*
    * En el teléfono, lo de arriba del chat —asesora, llamar, abrir lead, el
@@ -3249,7 +3278,7 @@ export function Inbox({
 
                   Sólo por WhatsApp: en Instagram no existen las llamadas.
                 */}
-                {onLlamar && canal.clave === "whatsapp" && textoDelBoton && (
+                {onLlamar && canal.clave === "whatsapp" && textoDelBoton && !bloqueadoPorAgente && (
                   <button
                     type="button"
                     onClick={() => {
@@ -3391,7 +3420,7 @@ export function Inbox({
                 vence: quien ve «Llamar» tiene que poder saber que eso no dura
                 para siempre.
               */}
-              {onLlamar && canal.clave === "whatsapp" && (
+              {onLlamar && canal.clave === "whatsapp" && !bloqueadoPorAgente && (
                 <span style={{ fontSize: 11.5, color: T.faint, lineHeight: 1.45 }}>
                   📞 {comoSeExplica(conElTelefono, permiso)}
                 </span>
@@ -3722,7 +3751,7 @@ export function Inbox({
             {/* Quién contesta este chat, como en Meta (10/12/2026). Sólo
                 donde hay agente: Mathieu en LAC y, desde el 17/12/2026,
                 Miranda en HC. */}
-            {actual.conAgente && marcaDelChat.tieneAgenteIa && (
+            {actual.conAgente && marcaDelChat.tieneAgenteIa && !bloqueadoPorAgente && (
               <ModoDelAgente
                 key={actual.id}
                 conversacionId={actual.id}
@@ -3755,7 +3784,15 @@ export function Inbox({
                 <b>🤖 {t("El agente IA está contestando este chat")}</b>
                 {actual.agenteDesde ? ` (${t("desde")} ${horaCorta(actual.agenteDesde)})` : ""}
                 <br />
-                {t("Lleva el seguimiento de este lead. Si escribes tú, el agente se hace a un lado.")}
+                {bloqueadoPorAgente ? (
+                  <span data-chat-bloqueado>
+                    🔒 {t("Chat bloqueado mientras el agente vende: se desbloquea cuando el agente marca «Necesita atención». Puedes dejar una nota interna para el equipo.")}
+                  </span>
+                ) : esAdmin && idAtencion != null && !actual.etiquetaIds.includes(idAtencion) ? (
+                  t("Lleva el seguimiento de este lead. Para las asesoras está bloqueado; dirección puede escribir, y si escribes el agente se hace a un lado.")
+                ) : (
+                  t("Lleva el seguimiento de este lead. Si escribes tú, el agente se hace a un lado.")
+                )}
               </p>
             )}
 
@@ -3776,7 +3813,7 @@ export function Inbox({
               </p>
             )}
 
-            {ventanaCerrada && !soloNotas && (
+            {ventanaCerrada && !soloNotasAqui && (
               /*
                * Un `div`, no un `p`.
                *
@@ -3853,7 +3890,7 @@ export function Inbox({
               los chats, para algo que se usa de vez en cuando— y por eso el
               cuadro de escribir sigue estando arriba de todo.
             */}
-            {!ventanaCerrada && !soloNotas && canal.puede.plantillas === "si" && (
+            {!ventanaCerrada && !soloNotasAqui && canal.puede.plantillas === "si" && (
               <div style={{ padding: "8px 12px 0" }}>
                 {plantillaAMano ? (
                   <div
@@ -3955,7 +3992,7 @@ export function Inbox({
                 cursor: "pointer",
               }}
             >
-              <input type="checkbox" checked={nota} disabled={soloNotas} onChange={(e) => setNota(e.target.checked)} />
+              <input type="checkbox" checked={nota} disabled={soloNotasAqui} onChange={(e) => setNota(e.target.checked)} />
               {t("Nota interna — la ve el equipo, no el cliente")}
             </label>
 

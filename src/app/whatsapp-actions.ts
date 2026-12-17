@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { NO_CONTESTA, puedeContestar } from "@/lib/supabase/puedeContestar";
 
+import { bloqueoDelAgente } from "@/lib/agente/bloqueo";
 import { getServerClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/supabase/server";
 import { enviarTexto } from "@/lib/whatsapp/enviar";
@@ -31,6 +32,8 @@ export async function responder(
   const user = await getUser();
   if (!supabase || !user) return SIN_SESION;
   if (!(await puedeContestar(supabase))) return { ok: false, error: NO_CONTESTA };
+  const bloqueo = await bloqueoDelAgente(supabase, conversacionId);
+  if (bloqueo) return { ok: false, error: bloqueo };
 
   const { data: conv, error: errConv } = await supabase
     .from("conversaciones")

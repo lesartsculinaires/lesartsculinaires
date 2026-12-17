@@ -17,6 +17,8 @@ interface Props {
   puedeResponder: boolean;
   /** Rol de «solo sus envíos»: sólo notas internas. */
   soloNotas?: boolean;
+  /** Dirección: entra a los chats que atiende el agente (17/12/2026). */
+  esAdmin?: boolean;
   accent: string;
   onRefrescar: (hilo?: number) => void;
   onLlamar: ((conversacionId: number) => void) | null;
@@ -52,6 +54,7 @@ export function ChatDeLaFicha({
   canalesConectados,
   puedeResponder,
   soloNotas = false,
+  esAdmin = false,
   accent,
   onRefrescar,
   onLlamar,
@@ -129,6 +132,7 @@ export function ChatDeLaFicha({
           faltaMigracion={false}
           puedeResponder={puedeResponder}
           soloNotas={soloNotas}
+          esAdmin={esAdmin}
           abrirHilo={pedido}
           onLlamar={onLlamar}
           accent={accent}

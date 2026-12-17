@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { abrirOportunidad, altaLead } from "@/lib/crm/altaLead";
 import type { Coincidencia } from "@/lib/duplicados";
 import { anotarSeguimientoDeNota } from "@/lib/crm/notaConSeguimiento";
+import { bloqueoDelAgente, esNotaQueApagaAlAgente } from "@/lib/agente/bloqueo";
 import { getServerClient, getUser } from "@/lib/supabase/server";
 import { comoLosLee, contarSinLeer, fetchInbox } from "@/lib/supabase/inbox";
 import { MAX_HILOS_POR_PEDIDO } from "@/lib/parcheBandeja";
@@ -306,6 +307,11 @@ export async function responderConversacion(
   // Una nota interna no se manda a nadie: es del equipo. Se resuelve antes de
   // buscar la conversación entera porque no necesita el teléfono ni que
   // WhatsApp esté configurado.
+  // Chat del agente sin «Necesita atención»: la asesora sólo deja notas, y no
+  // puede apagar al agente con una (17/12/2026). Ver `lib/agente/bloqueo`.
+  const bloqueo = await bloqueoDelAgente(supabase, conversacionId);
+  if (bloqueo && (!privado || esNotaQueApagaAlAgente(cuerpo))) return { ok: false, error: bloqueo };
+
   if (privado) return await guardarNotaInterna(supabase, conversacionId, cuerpo, user.id);
   if (!(await puedeContestar(supabase))) return { ok: false, error: NO_CONTESTA };
 
@@ -525,6 +531,10 @@ export async function reaccionar(
       error: "Una nota interna no existe en WhatsApp, así que no se le puede reaccionar.",
     };
   }
+
+  // Reaccionar también le llega al cliente: en un chat del agente, no.
+  const bloqueoReaccion = await bloqueoDelAgente(supabase, Number(mensaje.conversacion_id));
+  if (bloqueoReaccion) return { ok: false, error: bloqueoReaccion };
 
   const waId = mensaje.wa_id ? String(mensaje.wa_id) : null;
   if (!waId) {
@@ -1624,6 +1634,13 @@ export async function enviarArchivo(datos: ArchivoSubido): Promise<ActionResult>
   // cliente a otra conversación.
   if (!datos.ruta.startsWith(`${CARPETA_SALIENTE}/`)) {
     return { ok: false, error: "Ruta de archivo no válida." };
+  }
+
+  // Fotos, documentos y notas de voz: en un chat del agente, no.
+  const bloqueoArchivo = await bloqueoDelAgente(supabase, datos.conversacionId);
+  if (bloqueoArchivo) {
+    await limpiar();
+    return { ok: false, error: bloqueoArchivo };
   }
 
   const esImagen = datos.mime.startsWith("image/");

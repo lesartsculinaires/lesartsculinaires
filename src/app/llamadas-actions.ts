@@ -1,6 +1,7 @@
 "use server";
 
 import { getAdminClient } from "@/lib/supabase/admin";
+import { bloqueoDelAgente } from "@/lib/agente/bloqueo";
 import { getServerClient, getUser } from "@/lib/supabase/server";
 import {
   avisarQueSeAtiende,
@@ -254,6 +255,10 @@ export async function llamarA(
   const supabase = await getServerClient();
   const user = await getUser();
   if (!supabase || !user) return { ...SIN_SESION, callId: null, faltaPermiso: false };
+
+  // Llamar al cliente también es intervenir en la venta del agente.
+  const bloqueo = await bloqueoDelAgente(supabase, conversacionId);
+  if (bloqueo) return { ok: false, callId: null, faltaPermiso: false, error: bloqueo };
 
   if (!sdp.trim()) {
     return {

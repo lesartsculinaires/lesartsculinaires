@@ -19,6 +19,7 @@ import {
   type CierreDelAgente,
   type ResumenComercialAgente,
 } from "@/lib/agente/comercial";
+import { bloqueoDelAgente } from "@/lib/agente/bloqueo";
 import { getServerClient, getUser } from "@/lib/supabase/server";
 
 export type ModoAgente = "manual" | "sugerencias" | "agente";
@@ -37,6 +38,11 @@ export async function cambiarModoAgente(
   const user = await getUser();
   if (!supabase || !user) return { ok: false, error: "Sesión no válida. Volvé a iniciar sesión." };
   if (!["manual", "sugerencias", "agente"].includes(modo)) return { ok: false, error: "Modo desconocido." };
+  // Sacarle el chat al agente es justo lo que el bloqueo impide (17/12/2026).
+  if (modo !== "agente") {
+    const bloqueo = await bloqueoDelAgente(supabase, conversacionId);
+    if (bloqueo) return { ok: false, error: bloqueo };
+  }
 
   const { data, error } = await supabase
     .from("conversaciones")

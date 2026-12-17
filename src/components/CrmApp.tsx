@@ -1230,6 +1230,7 @@ export default function CrmApp({
               faltaMigracion={faltaMigracionInbox}
               puedeResponder={puedeResponderWhatsapp}
               soloNotas={!accesos.esAdmin && rolActual?.soloSusEnvios === true}
+              esAdmin={accesos.esAdmin}
               abrirHilo={hiloAAbrir}
               onLlamar={
                 puedeLlamarPorWhatsapp
@@ -1492,6 +1493,7 @@ export default function CrmApp({
                     canalesConectados={canalesConectados}
                     puedeResponder={puedeResponderWhatsapp}
               soloNotas={!accesos.esAdmin && rolActual?.soloSusEnvios === true}
+              esAdmin={accesos.esAdmin}
                     accent={accent}
                     onRefrescar={refrescarBandeja}
                     onLlamar={

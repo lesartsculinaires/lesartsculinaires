@@ -6,6 +6,7 @@ import { NO_CONTESTA, puedeContestar } from "@/lib/supabase/puedeContestar";
 import { marcaDelPedido } from "@/lib/marca/servidor";
 import { MARCAS } from "@/lib/marcas";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { bloqueoDelAgente } from "@/lib/agente/bloqueo";
 import { getServerClient, getUser } from "@/lib/supabase/server";
 import { enviarPlantilla } from "@/lib/whatsapp/enviar";
 import { conValores } from "@/lib/whatsapp/huecos";
@@ -196,6 +197,8 @@ export async function enviarPlantillaAConversacion(
   const user = await getUser();
   if (!supabase || !user) return { ok: false, error: "Sesión no válida. Volvé a iniciar sesión." };
   if (!(await puedeContestar(supabase))) return { ok: false, error: NO_CONTESTA };
+  const bloqueo = await bloqueoDelAgente(supabase, conversacionId);
+  if (bloqueo) return { ok: false, error: bloqueo };
 
   const [{ data: plantilla }, { data: conv }] = await Promise.all([
     supabase
