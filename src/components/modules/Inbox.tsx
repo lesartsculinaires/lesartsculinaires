@@ -60,6 +60,7 @@ import { BarraDeFormato, BOTONES } from "@/components/ui/BarraDeFormato";
 import { TextoConFormato } from "@/components/ui/TextoConFormato";
 import { EstadoDelLead } from "@/components/modules/EstadoDelLead";
 import { EtiquetasConversacion } from "@/components/modules/EtiquetasConversacion";
+import { marcarConversacion } from "@/app/etiquetas-actions";
 import { MandarPlantilla } from "@/components/modules/MandarPlantilla";
 import { NuevoChat } from "@/components/modules/NuevoChat";
 import { DeDondeVino } from "@/components/modules/DeDondeVino";
@@ -3409,6 +3410,8 @@ export function Inbox({
                 etiquetas={etiquetas}
                 accent={accent}
                 onCambio={onRefrescar}
+                // «Necesita atención» desbloquea un chat del agente: sólo dirección.
+                noSePuedenPoner={!esAdmin && idAtencion != null ? [idAtencion] : []}
               />
 
               {/*
@@ -3814,7 +3817,69 @@ export function Inbox({
                     🔒 {t("Chat bloqueado mientras el agente vende: se desbloquea cuando el agente marca «Necesita atención». Puedes dejar una nota interna para el equipo.")}
                   </span>
                 ) : esAdmin && idAtencion != null && !actual.etiquetaIds.includes(idAtencion) ? (
-                  t("Lleva el seguimiento de este lead. Para las asesoras está bloqueado; dirección puede escribir, y si escribes el agente se hace a un lado.")
+                  <>
+                    {t("Lleva el seguimiento de este lead. Para las asesoras está bloqueado; dirección puede escribir, y si escribes el agente se hace a un lado.")}{" "}
+                    {/*
+                      DESBLOQUEAR (17/12/2026): sólo dirección. Pone la misma
+                      viñeta con que el agente pide ayuda, así la asesora entra
+                      y todo lo demás funciona igual: al contestar ella, la
+                      viñeta se va sola y el agente se hace a un lado.
+                    */}
+                    <button
+                      type="button"
+                      data-desbloquear-agente
+                      onClick={() => {
+                        const id = actual.id;
+                        void marcarConversacion(id, idAtencion, true).then((r) => {
+                          if (r.ok) onRefrescar(id);
+                          else setAviso(r.error);
+                        });
+                      }}
+                      style={{
+                        marginLeft: 4,
+                        height: 26,
+                        padding: "0 10px",
+                        borderRadius: 6,
+                        border: `1px solid ${AGENTE_VERDE.raya}`,
+                        background: "#fff",
+                        color: AGENTE_VERDE.texto,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      🔓 {t("Desbloquear para el equipo")}
+                    </button>
+                  </>
+                ) : esAdmin && idAtencion != null && actual.etiquetaIds.includes(idAtencion) ? (
+                  <>
+                    {t("Desbloqueado: el equipo puede contestar. Al contestar, el agente se hace a un lado.")}{" "}
+                    <button
+                      type="button"
+                      data-bloquear-agente
+                      onClick={() => {
+                        const id = actual.id;
+                        void marcarConversacion(id, idAtencion, false).then((r) => {
+                          if (r.ok) onRefrescar(id);
+                          else setAviso(r.error);
+                        });
+                      }}
+                      style={{
+                        marginLeft: 4,
+                        height: 26,
+                        padding: "0 10px",
+                        borderRadius: 6,
+                        border: `1px solid ${AGENTE_VERDE.raya}`,
+                        background: "#fff",
+                        color: AGENTE_VERDE.texto,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      🔒 {t("Volver a bloquear")}
+                    </button>
+                  </>
                 ) : (
                   t("Lleva el seguimiento de este lead. Si escribes tú, el agente se hace a un lado.")
                 )}

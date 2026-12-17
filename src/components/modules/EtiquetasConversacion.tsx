@@ -32,6 +32,12 @@ interface Props {
   etiquetas: Etiqueta[];
   accent: string;
   onCambio: () => void;
+  /**
+   * Las que esta persona no puede poner (17/12/2026): «Necesita atención»
+   * desbloquea un chat del agente y sólo la pone dirección. Si ya está puesta,
+   * se ve igual.
+   */
+  noSePuedenPoner?: number[];
 }
 
 /**
@@ -51,6 +57,7 @@ function Etiquetas({
   etiquetas,
   accent,
   onCambio,
+  noSePuedenPoner = [],
 }: Props) {
   const t = useT();
   const [abierto, setAbierto] = useState(false);
@@ -59,7 +66,9 @@ function Etiquetas({
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const disponibles = etiquetas.filter((e) => e.activa || puestas.includes(e.id));
+  const disponibles = etiquetas.filter(
+    (e) => (e.activa || puestas.includes(e.id)) && (puestas.includes(e.id) || !noSePuedenPoner.includes(e.id)),
+  );
   const suyas = disponibles.filter((e) => puestas.includes(e.id));
 
   const alternar = async (id: number, poner: boolean) => {

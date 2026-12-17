@@ -145,11 +145,68 @@ sql(`insert into public.conversacion_etiquetas (conversacion_id, etiqueta_id) va
 }
 sql(`delete from public.conversacion_etiquetas where conversacion_id = ${CONV};`);
 
-console.log("── dirección entra siempre ──");
+console.log("── dirección entra siempre, y es la única que desbloquea ──");
 {
   const { p, ctx } = await abrir(galletaDe("jwt-jefa.txt", "cccccccc-0000-0000-0000-000000000003", "jefa@lac.test"));
   es("para dirección no está bloqueado", await p.locator("[data-chat-bloqueado]").count(), 0);
   es("y puede escribir al cliente", await casillaNota(p).isDisabled(), false);
+  es("ve «Desbloquear para el equipo»", await p.locator("[data-desbloquear-agente]").count(), 1);
+  await p.screenshot({ path: `${SP}/bloqueo-direccion.png` });
+  await p.locator("[data-desbloquear-agente]").click();
+  await p.waitForTimeout(1800);
+  es("al desbloquear queda puesta «Necesita atención»",
+    sql(`select count(*) from public.conversacion_etiquetas where conversacion_id = ${CONV} and etiqueta_id = ${ATENCION}`), "1");
+  es("y ofrece «Volver a bloquear»", await p.locator("[data-bloquear-agente]").count(), 1);
+  await ctx.close();
+}
+{
+  const { p, ctx } = await abrir(galletaDe("jwt-huri.txt", "44444444-0000-0000-0000-000000000004", "huri@lac.test"));
+  es("la asesora ya puede contestar", await p.locator("[data-chat-bloqueado]").count(), 0);
+  es("y no ve los botones de dirección", await p.locator("[data-desbloquear-agente], [data-bloquear-agente]").count(), 0);
+  await ctx.close();
+}
+{
+  const { p, ctx } = await abrir(galletaDe("jwt-jefa.txt", "cccccccc-0000-0000-0000-000000000003", "jefa@lac.test"));
+  await p.locator("[data-bloquear-agente]").click();
+  await p.waitForTimeout(1800);
+  es("«Volver a bloquear» saca la viñeta",
+    sql(`select count(*) from public.conversacion_etiquetas where conversacion_id = ${CONV} and etiqueta_id = ${ATENCION}`), "0");
+  await ctx.close();
+}
+
+console.log("── la asesora no puede desbloquearse sola ──");
+{
+  // Directo contra la base, como lo haría alguien saltándose la pantalla.
+  const comoQuien = (sub) => `
+    begin;
+    select set_config('request.jwt.claims', '{"sub":"${sub}","role":"authenticated"}', true);
+    set local role authenticated;
+    insert into public.conversacion_etiquetas (conversacion_id, etiqueta_id) values (${CONV}, ${ATENCION});
+    rollback;`;
+  const ruta = path.join(os.tmpdir(), `prueba-bloqueo-vineta-${process.pid}.sql`);
+  const correr = (q) => {
+    fs.writeFileSync(ruta, q, "utf8");
+    fs.chmodSync(ruta, 0o644);
+    try {
+      return execSync(`su postgres -c "psql -h /tmp -p 5511 -d crm -A -t -q -f ${ruta}" 2>&1`, { encoding: "utf8" });
+    } finally {
+      fs.rmSync(ruta, { force: true });
+    }
+  };
+  es("la base no deja que una asesora ponga «Necesita atención»",
+    /Sólo dirección puede desbloquear/.test(correr(comoQuien("44444444-0000-0000-0000-000000000004"))), true);
+  es("a dirección sí", /ERROR/.test(correr(comoQuien("cccccccc-0000-0000-0000-000000000003"))), false);
+  es("ni el agente ni la llave de servicio quedan frenados",
+    /ERROR/.test(correr(`begin; insert into public.conversacion_etiquetas (conversacion_id, etiqueta_id) values (${CONV}, ${ATENCION}); rollback;`)), false);
+
+  const { p, ctx } = await abrir(galletaDe("jwt-huri.txt", "44444444-0000-0000-0000-000000000004", "huri@lac.test"));
+  // El filtro de la lista también se llama así: se cuenta antes y después de
+  // abrir «+ Etiqueta», y no tiene que aparecer ninguno nuevo.
+  const antes = await p.locator('button:has-text("Necesita atención")').count();
+  await p.locator('button:has-text("+ Etiqueta")').first().click().catch(() => {});
+  await p.waitForTimeout(600);
+  const despues = await p.locator('button:has-text("Necesita atención")').count();
+  es("en «+ Etiqueta» la asesora no ve «Necesita atención»", despues - antes, 0);
   await ctx.close();
 }
 

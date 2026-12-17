@@ -208,6 +208,19 @@ export async function marcarConversacion(
   if (!supabase) return SIN_SESION;
 
   if (puesta) {
+    /*
+     * «Necesita atención» desbloquea un chat del agente: sólo dirección
+     * (17/12/2026). La base lo frena igual (20261221120000); esto es para
+     * decirlo en claro.
+     */
+    const { data: vineta } = await supabase.from("etiquetas").select("nombre").eq("id", etiquetaId).maybeSingle();
+    if (String(vineta?.nombre ?? "").trim().toLowerCase() === "necesita atención") {
+      const { data: esAdmin } = await supabase.rpc("es_admin");
+      if (esAdmin !== true) {
+        return { ok: false, error: "Sólo dirección puede desbloquear un chat del agente («Necesita atención»)." };
+      }
+    }
+
     // Queda quién la puso: en un hilo con cuatro etiquetas, saber quién anotó
     // «no contesta» es la mitad de la información.
     const user = await getUser();
