@@ -21,6 +21,7 @@ import {
 } from "@/lib/meta/perfil";
 import { noLlegamosAMeta } from "@/lib/meta/noLlegamosAMeta";
 import { env } from "@/lib/marca/servidor";
+import { leerDeMeta, preguntarConMemoria, textoLimpio } from "@/lib/meta/cuentaDeLaMarca";
 
 /**
  * Envío por la API de mensajes de Instagram.
@@ -484,4 +485,40 @@ export async function perfilDe(igsid: string): Promise<PerfilMeta> {
     console.warn(`[instagram] ${motivo}`);
     return sinPerfil(motivo);
   }
+}
+
+/**
+ * El @usuario de la cuenta de Instagram de la marca, para mostrarlo en la
+ * bandeja (17/12/2026). Ver `meta/cuentaDeLaMarca.ts`.
+ *
+ * Con Facebook Login la variable guarda el id de la PÁGINA (ver
+ * `hayInstagram`), y el @usuario se lee de su cuenta de Instagram vinculada.
+ * Con Instagram Business Login el token es de la cuenta y alcanza con `/me`.
+ * Si la variable guardara el id de la cuenta de Instagram, el último intento
+ * lo lee directo.
+ */
+export async function usuarioDeLaCuenta(): Promise<string | null> {
+  const fijo = textoLimpio(env("INSTAGRAM_USUARIO"));
+  if (fijo) return fijo.startsWith("@") ? fijo : `@${fijo}`;
+
+  const token = env("INSTAGRAM_TOKEN");
+  const cuenta = env("INSTAGRAM_ACCOUNT_ID");
+  if (!token) return null;
+  const servidor = base();
+
+  const usuario = await preguntarConMemoria(`ig|${servidor}|${cuenta ?? "me"}`, async () => {
+    if (servidor.includes("graph.instagram.com") || !cuenta) {
+      return textoLimpio((await leerDeMeta(`${servidor}/me?fields=username`, token))?.username);
+    }
+    const pagina = await leerDeMeta(
+      `${servidor}/${cuenta}?fields=instagram_business_account{username}`,
+      token,
+    );
+    const vinculada = pagina?.instagram_business_account as Record<string, unknown> | undefined;
+    return (
+      textoLimpio(vinculada?.username) ??
+      textoLimpio((await leerDeMeta(`${servidor}/${cuenta}?fields=username`, token))?.username)
+    );
+  });
+  return usuario ? `@${usuario.replace(/^@/, "")}` : null;
 }

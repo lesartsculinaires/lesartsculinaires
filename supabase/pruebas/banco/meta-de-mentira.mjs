@@ -308,6 +308,28 @@ const servidor = http.createServer((req, res) => {
    * Se distingue del envío porque el envío es POST y termina en `/messages`.
    * Acá sólo llegan los GET a un identificador pelado con `fields`.
    */
+  /*
+   * LA CUENTA DE LA MARCA (17/12/2026): el nombre de la Página y el @usuario
+   * de su Instagram, que la bandeja muestra junto a cada red. Son los ids de
+   * `MESSENGER_PAGE_ID` e `INSTAGRAM_ACCOUNT_ID` del banco. Va antes de los
+   * perfiles y no se anota en `perfilesPedidos`, para no mover las pruebas que
+   * los cuentan.
+   */
+  const deLaMarca =
+    req.method === "GET" &&
+    /^\/v[\d.]+\/(17841400000000000|107321267900000)\?fields=([^&]*)/.exec(req.url);
+  if (deLaMarca) {
+    const campos = decodeURIComponent(deLaMarca[2]);
+    const salida = campos.includes("instagram_business_account")
+      ? { instagram_business_account: { id: "17841499999999999", username: "lesarts_banco" } }
+      : campos.includes("username")
+        ? { username: "lesarts_banco" }
+        : { name: "Les Arts Culinaires (banco)" };
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(salida));
+    return;
+  }
+
   const perfil =
     req.method === "GET" && /^\/v[\d.]+\/(\d+)\?fields=/.exec(req.url);
   if (perfil) {

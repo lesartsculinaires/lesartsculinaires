@@ -9,8 +9,8 @@ import {
   type CanalConectable,
   type CredencialVisible,
 } from "@/lib/meta/credenciales";
-import { hayInstagram } from "@/lib/instagram/enviar";
-import { hayMessenger } from "@/lib/messenger/enviar";
+import { hayInstagram, usuarioDeLaCuenta } from "@/lib/instagram/enviar";
+import { hayMessenger, nombreDeLaPagina } from "@/lib/messenger/enviar";
 import { hayWhatsapp } from "@/lib/whatsapp/enviar";
 import { puedeEnModulo } from "@/lib/crm/permisoDeModulo";
 import { getServerClient, getUser } from "@/lib/supabase/server";
@@ -103,6 +103,24 @@ export async function estadoDeCanales(): Promise<EstadoCanales> {
     sePuedeConectar: falta.length === 0,
     queFalta: falta.length === 0 ? null : falta.join(", "),
   };
+}
+
+/**
+ * Las cuentas de la marca en Instagram y Messenger, para la bandeja
+ * (17/12/2026): el @usuario y el nombre de la Página que se ven junto a cada
+ * red. Alcanza con tener sesión: es el nombre público de la marca, no una
+ * credencial. Si Meta no contesta, viene null y la fila se ve como antes.
+ */
+export async function cuentasDeLaBandeja(): Promise<{
+  instagram: string | null;
+  messenger: string | null;
+}> {
+  if (!(await getUser())) return { instagram: null, messenger: null };
+  const [instagram, messenger] = await Promise.all([
+    hayInstagram() ? usuarioDeLaCuenta() : Promise.resolve(null),
+    hayMessenger() ? nombreDeLaPagina() : Promise.resolve(null),
+  ]);
+  return { instagram, messenger };
 }
 
 /** Apaga una cuenta conectada. No la borra: el registro de qué hubo queda. */

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import { IconoDeCanal } from "@/components/IconoDeCanal";
 import { refrescarNombresMeta } from "@/app/meta-nombres-actions";
+import { cuentasDeLaBandeja } from "@/app/conexiones-actions";
 import { CANALES, CAPACIDADES, COMO_SE_DICE, canalDe, type Canal } from "@/lib/canales";
 import { T, tinte } from "@/lib/theme";
 import { useT } from "@/lib/i18n/idioma";
@@ -115,6 +116,29 @@ export function CanalesDeLaBandeja({
   const t = useT();
   const [mirando, setMirando] = useState<string | null>(null);
 
+  /*
+   * La cuenta de la marca en cada red, junto a su nombre: «Instagram
+   * @usuario», «Messenger Página» (17/12/2026). Pedido para los videos de la
+   * revisión de Meta, y sirve igual a diario: en el CRM de las dos marcas
+   * queda claro de qué cuenta son los chats. Se pide una vez al abrir la
+   * bandeja; si no llega, la fila se ve como antes.
+   */
+  const [cuentas, setCuentas] = useState<Record<string, string | null>>({});
+  const conInstagram = conectados.instagram !== false;
+  const conMessenger = conectados.messenger !== false;
+  useEffect(() => {
+    if (!conInstagram && !conMessenger) return;
+    let vigente = true;
+    cuentasDeLaBandeja()
+      .then((c) => {
+        if (vigente) setCuentas(c);
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [conInstagram, conMessenger]);
+
   const total = Object.values(cuantos).reduce((a, b) => a + b, 0);
   const sinLeerTotal = Object.values(sinLeer).reduce((a, b) => a + b, 0);
 
@@ -159,6 +183,7 @@ export function CanalesDeLaBandeja({
               key={c.clave}
               nombre={c.nombre}
               clave={c.clave}
+              cuenta={usable ? (cuentas[c.clave] ?? null) : null}
               total={cuantos[c.clave] ?? 0}
               sinLeer={sinLeer[c.clave] ?? 0}
               abierta={abiertos.has(c.clave)}
@@ -238,10 +263,13 @@ function Seccion({
   abierta,
   usable = true,
   nota = null,
+  cuenta = null,
   accent,
   onAlternar,
 }: {
   nombre: string;
+  /** La cuenta de la marca en esa red: «@usuario» o el nombre de la Página. */
+  cuenta?: string | null;
   /** Null es la de «Todos». */
   clave: string | null;
   total: number;
@@ -306,7 +334,26 @@ function Seccion({
         <span aria-hidden style={{ width: 15 }} />
       )}
 
-      <span style={{ flex: 1 }}>{t(nombre)}</span>
+      <span
+        style={{
+          flex: 1,
+          minWidth: 0,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {t(nombre)}
+        {cuenta && (
+          <span
+            data-cuenta-canal={clave ?? undefined}
+            title={cuenta}
+            style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 500, color: T.muted }}
+          >
+            {cuenta}
+          </span>
+        )}
+      </span>
 
       {nota && (
         <span

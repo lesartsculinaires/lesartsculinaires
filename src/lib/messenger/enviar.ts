@@ -22,6 +22,7 @@ import {
 import { noLlegamosAMeta } from "@/lib/meta/noLlegamosAMeta";
 import { tokenDePagina } from "@/lib/meta/tokenDePagina";
 import { env } from "@/lib/marca/servidor";
+import { leerDeMeta, preguntarConMemoria, textoLimpio } from "@/lib/meta/cuentaDeLaMarca";
 
 /**
  * Mandar y recibir por Messenger.
@@ -396,4 +397,22 @@ export async function perfilDeMsn(psid: string): Promise<PerfilMeta> {
     console.warn(`[messenger] ${motivo}`);
     return sinPerfil(motivo);
   }
+}
+
+/**
+ * El nombre de la Página de Facebook de la marca, para mostrarlo en la bandeja
+ * (17/12/2026). Ver `meta/cuentaDeLaMarca.ts`.
+ */
+export async function nombreDeLaPagina(): Promise<string | null> {
+  const fijo = textoLimpio(env("MESSENGER_NOMBRE_PAGINA"));
+  if (fijo) return fijo;
+
+  const token = elToken();
+  const pagina = laPagina();
+  if (!token || !pagina) return null;
+  const servidor = base();
+
+  return preguntarConMemoria(`msn|${servidor}|${pagina}`, async () =>
+    textoLimpio((await leerDeMeta(`${servidor}/${pagina}?fields=name`, token))?.name),
+  );
 }
