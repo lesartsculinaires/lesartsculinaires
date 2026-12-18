@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { llaveDeLaMarca } from "@/lib/marca/navegador";
 
 import { IconoDeCanal } from "@/components/IconoDeCanal";
@@ -239,7 +239,80 @@ const dia = (iso: string) => enSalvador(new Date(iso), { day: "2-digit", month: 
 const horaCorta = (iso: string) =>
   dia(iso) === dia(new Date().toISOString()) ? hora(iso) : `${dia(iso)} ${hora(iso)}`;
 
+/*
+ * SEPARADORES DE FECHA (18/12/2026), como en WhatsApp: en la lista de chats y
+ * dentro de la conversación, un renglón con el día cada vez que cambia.
+ * Siempre en la hora de El Salvador, que es donde trabaja el equipo.
+ */
+/** El día en El Salvador, como clave comparable («2026-12-18»). */
+const claveDeDia = (iso: string): string =>
+  new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/El_Salvador" });
+/** «Hoy», «Ayer» o «Martes 16 de diciembre» (con el año si no es este). */
+function nombreDelDia(iso: string): string {
+  const clave = claveDeDia(iso);
+  const hoy = claveDeDia(new Date().toISOString());
+  const ayer = claveDeDia(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+  if (clave === hoy) return "Hoy";
+  if (clave === ayer) return "Ayer";
+  const mismoAnio = clave.slice(0, 4) === hoy.slice(0, 4);
+  const texto = enSalvador(new Date(iso), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(mismoAnio ? {} : { year: "numeric" }),
+  });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 /** El verde de los chats que lleva el agente IA (26/11/2026). */
+/**
+ * El renglón con el día: en la lista de chats, pegado a la izquierda; dentro
+ * de la conversación, centrado como en WhatsApp.
+ */
+function SeparadorDeDia({ iso, texto, enHilo = false }: { iso?: string; texto?: string; enHilo?: boolean }) {
+  const t = useT();
+  const rotulo = texto ?? (iso ? t(nombreDelDia(iso)) : "");
+  if (enHilo) {
+    return (
+      <div data-separador-dia={rotulo} role="separator" style={{ display: "flex", justifyContent: "center", margin: "10px 0" }}>
+        <span
+          style={{
+            padding: "3px 10px",
+            borderRadius: 8,
+            background: T.surface,
+            border: `1px solid ${T.border}`,
+            color: T.muted,
+            fontSize: 11,
+            fontWeight: 600,
+          }}
+        >
+          {rotulo}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div
+      data-separador-dia={rotulo}
+      role="separator"
+      style={{
+        position: "sticky",
+        top: 0,
+        zIndex: 1,
+        padding: "5px 12px",
+        background: T.paper,
+        borderBottom: `1px solid ${T.border}`,
+        color: T.muted,
+        fontSize: 11,
+        fontWeight: 700,
+        letterSpacing: "0.02em",
+      }}
+    >
+      {rotulo}
+    </div>
+  );
+}
+
 /**
  * Un pedazo del mensaje alrededor de la palabra buscada (18/12/2026), para que
  * en la fila se vea dónde aparece y no el comienzo de un mensaje largo.
@@ -2154,6 +2227,32 @@ export function Inbox({
     [lista, tope, abierta, leadDe, variasRedes, etiquetas, cat.vendedores, accent, soft, onRefrescar, onVerFicha, t, soloMonitoreo, buscando, busqueda, coincidencias],
   );
 
+  /*
+   * La lista con un separador cada vez que cambia el día del último mensaje
+   * (18/12/2026). Los fijados van arriba, bajo «Fijados», porque ahí no manda
+   * la fecha sino que alguien los quiso tener a mano.
+   */
+  const filasConDias = useMemo(() => {
+    const visibles = lista.slice(0, tope);
+    const salida: ReactNode[] = [];
+    let anterior: string | null = null;
+    visibles.forEach((c, i) => {
+      const clave = c.fijada ? "fijados" : claveDeDia(c.ultimoMensajeEn);
+      if (clave !== anterior) {
+        salida.push(
+          c.fijada ? (
+            <SeparadorDeDia key={`dia-fijados`} texto={`📌 ${t("Fijados")}`} />
+          ) : (
+            <SeparadorDeDia key={`dia-${clave}`} iso={c.ultimoMensajeEn} />
+          ),
+        );
+        anterior = clave;
+      }
+      salida.push(filasDeLaLista[i]);
+    });
+    return salida;
+  }, [lista, tope, filasDeLaLista, t]);
+
   if (conociendo && resumenCon?.puede) {
     return (
       <ConocimientosMathieu
@@ -3174,7 +3273,7 @@ export function Inbox({
             </button>
           )}
 
-          {filasDeLaLista}
+          {filasConDias}
           {lista.length > tope && (
             <button
               type="button"
@@ -3508,14 +3607,18 @@ export function Inbox({
               data-hilo={actual.id}
               style={{ flex: 1, overflowY: "auto", padding: "14px 16px", background: T.paper }}
             >
-              {delHilo.map((m) => {
+              {delHilo.map((m, i) => {
                 const mio = m.direccion === "saliente";
+                // El día cambió respecto del mensaje anterior: va un separador.
+                const nuevoDia = i === 0 || claveDeDia(delHilo[i - 1].creadoEn) !== claveDeDia(m.creadoEn);
                 // Sólo los propios llevan acuse: de un mensaje que mandó el
                 // cliente no hay nada que informar sobre su entrega.
                 const acuse = mio ? acuseDe(m.estado) : null;
                 return (
+                  <Fragment key={m.id}>
+                    {nuevoDia && <SeparadorDeDia iso={m.creadoEn} enHilo />}
                   <div
-                    key={m.id}
+                    
                     style={{
                       display: "flex",
                       justifyContent: mio ? "flex-end" : "flex-start",
@@ -3693,7 +3796,9 @@ export function Inbox({
                           textAlign: "right",
                         }}
                       >
-                        {hora(m.creadoEn)}
+                        {/* La fecha junto a la hora (18/12/2026): en un chat de
+                            varios días, la hora sola no dice de cuándo es. */}
+                        {dia(m.creadoEn)} · {hora(m.creadoEn)}
                         {/*
                           La palabra sigue estando, y en castellano: el estado
                           se guarda como lo manda Meta —«delivered», «read»— y
@@ -3769,6 +3874,7 @@ export function Inbox({
                       )}
                     </div>
                   </div>
+                  </Fragment>
                 );
               })}
               <div ref={finRef} />
