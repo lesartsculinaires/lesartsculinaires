@@ -929,7 +929,7 @@ export default function CrmApp({
       {MODO_UNIFICADO && <FranjaDeMarca />}
       <div
         className={casillas.copiar ? "lac puede-copiar" : "lac"}
-        style={{ minHeight: "100vh", background: T.fondo, display: "flex" }}
+        style={{ minHeight: "calc(100 * var(--vh, 1vh))", background: T.fondo, display: "flex" }}
       >
         {/*
           En el teléfono la barra lateral es un menú que se despliega con ☰

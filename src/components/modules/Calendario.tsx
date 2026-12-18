@@ -747,7 +747,7 @@ function VistaHoras({
         })}
       </div>
 
-      <div ref={scroll} style={{ height: "calc(100vh - 260px)", minHeight: 420, overflowY: "auto", position: "relative" }}>
+      <div ref={scroll} style={{ height: "calc(calc(100 * var(--vh, 1vh)) - 260px)", minHeight: 420, overflowY: "auto", position: "relative" }}>
         <div style={{ display: "grid", gridTemplateColumns: columnas, position: "relative", height: 24 * HORA_PX }}>
           {/* La columna de las horas */}
           <div style={{ position: "relative" }}>
@@ -964,7 +964,7 @@ function Ventana({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: `min(${ancho}px, 100%)`,
-          maxHeight: "90vh",
+          maxHeight: "calc(90 * var(--vh, 1vh))",
           overflowY: "auto",
           background: T.surface,
           borderRadius: 12,

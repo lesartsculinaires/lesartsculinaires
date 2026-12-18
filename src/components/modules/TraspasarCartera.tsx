@@ -204,7 +204,7 @@ export function TraspasarCartera({ de, candidatas, paraElAzar, accent, onCerrar,
         style={{
           width: "100%",
           maxWidth: 480,
-          maxHeight: "90vh",
+          maxHeight: "calc(90 * var(--vh, 1vh))",
           overflowY: "auto",
           background: T.surface,
           border: `1px solid ${T.border}`,

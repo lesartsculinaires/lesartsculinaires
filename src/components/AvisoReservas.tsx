@@ -120,7 +120,7 @@ export function AvisoReservas({
         style={{
           width: "100%",
           maxWidth: 520,
-          maxHeight: "min(80vh, 640px)",
+          maxHeight: "min(calc(80 * var(--vh, 1vh)), 640px)",
           display: "flex",
           flexDirection: "column",
           background: T.surface,

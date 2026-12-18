@@ -134,7 +134,7 @@ export function Recordatorios({
             right: 0,
             zIndex: 60,
             width: 380,
-            maxWidth: "calc(100vw - 32px)",
+            maxWidth: "calc(calc(100 * var(--vw, 1vw)) - 32px)",
             maxHeight: 460,
             display: "flex",
             flexDirection: "column",

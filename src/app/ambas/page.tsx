@@ -34,7 +34,7 @@ const hoyEnSalvador = () =>
 
 function Aviso({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <main className="lac" style={{ maxWidth: 560, margin: "12vh auto", padding: "0 20px", color: "#141826" }}>
+    <main className="lac" style={{ maxWidth: 560, margin: "calc(12 * var(--vh, 1vh)) auto", padding: "0 20px", color: "#141826" }}>
       <h1 className="dsp" style={{ fontSize: 22, margin: "0 0 10px" }}>{titulo}</h1>
       <div style={{ fontSize: 14, lineHeight: 1.6, color: "#39425A" }}>{children}</div>
       <p style={{ marginTop: 18 }}>

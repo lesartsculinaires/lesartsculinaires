@@ -51,3 +51,18 @@ export function agenteCorto(agente: string, puntosTactiles = 0): string {
               : "otro sistema";
   return `${navegador} · ${sistema}`;
 }
+
+/**
+ * La pantalla, corta: «1920×1080 al 125 % · ventana 1536×730». La primera parte
+ * es la pantalla física con la escala de Windows; la segunda, lo que le queda
+ * al CRM dentro del navegador, que es lo que decide cómo se ve.
+ */
+export function pantallaCorta(): string {
+  try {
+    const escala = Math.round((window.devicePixelRatio || 1) * 100);
+    const fisico = `${Math.round(screen.width * (window.devicePixelRatio || 1))}×${Math.round(screen.height * (window.devicePixelRatio || 1))}`;
+    return `${fisico} al ${escala} % · ventana ${window.innerWidth}×${window.innerHeight}`;
+  } catch {
+    return "pantalla ?";
+  }
+}

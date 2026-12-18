@@ -168,7 +168,7 @@ export function VistaAmbas({
   };
 
   return (
-    <div className="lac" style={{ ...NEUTRA, minHeight: "100vh", background: "#F6F7FA", color: TINTA }}>
+    <div className="lac" style={{ ...NEUTRA, minHeight: "calc(100 * var(--vh, 1vh))", background: "#F6F7FA", color: TINTA }}>
       <div style={{ display: "flex" }} aria-hidden>
         <div style={{ flex: 1, height: 5, background: MARCAS.lac.paleta.ink }} />
         <div style={{ flex: 1, height: 5, background: MARCAS.hc.paleta.resalte }} />
@@ -189,7 +189,7 @@ export function VistaAmbas({
 
       <div style={{ display: "flex", flexWrap: "wrap" }}>
         <aside
-          style={{ flex: "0 0 240px", padding: 16, background: "#fff", borderRight: `1px solid ${BORDE}`, minHeight: "calc(100vh - 40px)", boxSizing: "border-box" }}
+          style={{ flex: "0 0 240px", padding: 16, background: "#fff", borderRight: `1px solid ${BORDE}`, minHeight: "calc(calc(100 * var(--vh, 1vh)) - 40px)", boxSizing: "border-box" }}
         >
           <SelectorDeMarca veAmbas enAmbas />
           <a href="/" style={{ display: "block", padding: "8px 10px", fontSize: 13, color: "#39425A" }}>

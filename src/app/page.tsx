@@ -35,7 +35,7 @@ function NoSePudoConfirmar() {
   return (
     <main
       style={{
-        minHeight: "100vh",
+        minHeight: "calc(100 * var(--vh, 1vh))",
         display: "grid",
         placeItems: "center",
         padding: 24,

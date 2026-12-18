@@ -86,7 +86,7 @@ export function AvisoDeAgenda({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "min(420px, 100%)",
-          maxHeight: "85vh",
+          maxHeight: "calc(85 * var(--vh, 1vh))",
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",

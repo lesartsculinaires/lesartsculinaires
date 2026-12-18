@@ -261,7 +261,7 @@ body {
     transform: translateX(0);
   }
   .barra-lateral aside {
-    width: min(280px, 82vw) !important;
+    width: min(280px, calc(82 * var(--vw, 1vw))) !important;
     height: 100dvh !important;
   }
   .velo-del-menu {
@@ -390,4 +390,44 @@ body {
 input[data-campo-clave]::-ms-reveal,
 input[data-campo-clave]::-ms-clear {
   display: none;
+}
+
+/* ==========================================================================
+   PANTALLA BAJA (18/12/2026)
+
+   En una laptop (1366 × 768, o 1920 × 1080 con Windows al 125 %) al Inbox le
+   quedan unos 450 px de alto, y las pastillas, el buscador y las redes se
+   comían la mitad: se veían cuatro chats. En pantalla baja la columna entera
+   se desplaza como una sola: los filtros suben y se van, y los chats ocupan
+   todo el alto. En un monitor grande no cambia nada.
+   ========================================================================== */
+.solo-pantalla-baja {
+  display: none !important;
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  /* El botón «Etapa y etiquetas ▾» y lo que pliega. */
+  .solo-pantalla-baja {
+    display: inline-flex !important;
+    align-items: center;
+  }
+  .bandeja-hilo[data-detalles-laptop="no"] .detalles-del-hilo {
+    display: none !important;
+  }
+  .bandeja > .bandeja-lista {
+    overflow-y: auto !important;
+  }
+  .bandeja > .bandeja-lista > .bandeja-filas {
+    flex: none !important;
+    overflow: visible !important;
+  }
+}
+
+/* La tabla de Clientes en una laptop: menos aire a los lados de cada columna
+   para que entre entera, sin desplazarla de costado (18/12/2026). */
+@media (min-width: 761px) and (max-width: 1600px) {
+  .tabla-clientes th,
+  .tabla-clientes td {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
 }

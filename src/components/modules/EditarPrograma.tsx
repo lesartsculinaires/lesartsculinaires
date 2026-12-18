@@ -110,7 +110,7 @@ export function EditarPrograma({ producto, accent, onCerrar, onGuardado }: Props
         style={{
           width: "100%",
           maxWidth: 440,
-          maxHeight: "calc(100vh - 36px)",
+          maxHeight: "calc(calc(100 * var(--vh, 1vh)) - 36px)",
           overflowY: "auto",
           background: T.surface,
           border: `1px solid ${T.border}`,

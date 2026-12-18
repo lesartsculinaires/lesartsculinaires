@@ -142,7 +142,7 @@ export function LoginForm({
     <div
       className="lac"
       style={{
-        minHeight: "100vh",
+        minHeight: "calc(100 * var(--vh, 1vh))",
         background: T.fondo,
         display: "flex",
         alignItems: "center",

@@ -84,7 +84,7 @@ export function VisorArchivo({
           flexDirection: "column",
           width: "100%",
           maxWidth: 820,
-          maxHeight: "92vh",
+          maxHeight: "calc(92 * var(--vh, 1vh))",
           background: T.surface,
           border: `1px solid ${T.border}`,
           borderRadius: 12,
@@ -165,7 +165,7 @@ function Contenido({
       <img
         src={url}
         alt={nombre ?? t("Archivo")}
-        style={{ maxWidth: "100%", maxHeight: "72vh", borderRadius: 8, display: "block" }}
+        style={{ maxWidth: "100%", maxHeight: "calc(72 * var(--vh, 1vh))", borderRadius: 8, display: "block" }}
       />
     );
   }
@@ -175,7 +175,7 @@ function Contenido({
       <iframe
         src={url}
         title={nombre ?? t("Documento")}
-        style={{ width: "100%", height: "72vh", border: "none", borderRadius: 8, background: "#fff" }}
+        style={{ width: "100%", height: "calc(72 * var(--vh, 1vh))", border: "none", borderRadius: 8, background: "#fff" }}
       />
     );
   }
@@ -186,7 +186,7 @@ function Contenido({
 
   if (mime.startsWith("video/")) {
     return (
-      <video controls src={url} style={{ maxWidth: "100%", maxHeight: "72vh", borderRadius: 8 }} />
+      <video controls src={url} style={{ maxWidth: "100%", maxHeight: "calc(72 * var(--vh, 1vh))", borderRadius: 8 }} />
     );
   }
 

@@ -512,7 +512,7 @@ export function Pipeline({
               }}
               style={{
                 minHeight: 120,
-                maxHeight: "62vh",
+                maxHeight: "calc(62 * var(--vh, 1vh))",
                 overflowY: "auto",
                 borderRadius: 9,
                 padding: 5,

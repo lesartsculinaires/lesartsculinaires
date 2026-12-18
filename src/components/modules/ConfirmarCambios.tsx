@@ -68,7 +68,7 @@ export function ConfirmarCambios({
         style={{
           width: "100%",
           maxWidth: 460,
-          maxHeight: "85vh",
+          maxHeight: "calc(85 * var(--vh, 1vh))",
           display: "flex",
           flexDirection: "column",
           background: T.surface,

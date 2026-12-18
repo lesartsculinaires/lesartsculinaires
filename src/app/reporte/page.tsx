@@ -99,7 +99,7 @@ export default async function PaginaReporte({
 
 function NoSePudo({ texto }: { texto: string }) {
   return (
-    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, fontFamily: "system-ui, sans-serif", color: "var(--crm-ink)" }}>
+    <main style={{ minHeight: "calc(100 * var(--vh, 1vh))", display: "grid", placeItems: "center", padding: 24, fontFamily: "system-ui, sans-serif", color: "var(--crm-ink)" }}>
       <div style={{ maxWidth: 440, textAlign: "center", lineHeight: 1.55 }}>
         <h1 style={{ fontSize: 20 }}>No se pudo armar el reporte</h1>
         <p style={{ fontSize: 14, color: "var(--crm-muted)" }}>{texto}</p>

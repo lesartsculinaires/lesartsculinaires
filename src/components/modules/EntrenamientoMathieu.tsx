@@ -169,7 +169,7 @@ export function EntrenamientoMathieu({
   const titulo: CSSProperties = { margin: 0, fontSize: 13, fontWeight: 700, color: T.ink };
 
   return (
-    <div data-entrenamiento style={{ display: "flex", flexDirection: "column", gap: 12, height: "calc(100vh - 150px)", minHeight: 480 }}>
+    <div data-entrenamiento style={{ display: "flex", flexDirection: "column", gap: 12, height: "calc(calc(100 * var(--vh, 1vh)) - 150px)", minHeight: 480 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <button type="button" onClick={onVolver} data-volver-inbox style={{ ...pastilla(false), display: "flex", alignItems: "center", gap: 6 }}>

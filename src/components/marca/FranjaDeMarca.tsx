@@ -74,7 +74,7 @@ export function FranjaDeMarca() {
             alignItems: "center",
             gap: 14,
             flexWrap: "wrap",
-            maxWidth: "calc(100vw - 32px)",
+            maxWidth: "calc(calc(100 * var(--vw, 1vw)) - 32px)",
             padding: "11px 16px",
             borderRadius: 10,
             background: "#141826",

@@ -210,7 +210,7 @@ export function EnviosEnSegundoPlano({
             right: 16,
             bottom: 16,
             zIndex: 80,
-            width: "min(340px, calc(100vw - 32px))",
+            width: "min(340px, calc(calc(100 * var(--vw, 1vw)) - 32px))",
             display: "flex",
             flexDirection: "column",
             gap: 8,

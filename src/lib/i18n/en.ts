@@ -620,6 +620,14 @@ export const EN: Record<string, string> = {
     "More than seven days have passed since this person's last message. Messenger no longer allows writing to them: you must wait for them to write again. Unlike WhatsApp, there are no templates to reopen the conversation.",
   "Pasaron más de siete días desde el último mensaje de esta persona. Instagram ya no deja escribirle: hay que esperar a que vuelva a escribir. A diferencia de WhatsApp, no hay plantillas para reabrir la conversación.":
     "More than seven days have passed since this person's last message. Instagram no longer allows writing to them: you must wait for them to write again. Unlike WhatsApp, there are no templates to reopen the conversation.",
+  /* Tamaño de la pantalla (18/12/2026). */
+  "Tamaño": "Size",
+  "Etapa y etiquetas": "Stage and labels",
+  "Tamaño de la pantalla": "Screen size",
+  "Auto": "Auto",
+  "Más chico: entra más en la pantalla": "Smaller: more fits on screen",
+  "Más grande: se lee mejor": "Bigger: easier to read",
+  "El CRM elige el tamaño según esta pantalla": "The CRM picks the size for this screen",
 };
 
 /**

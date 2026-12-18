@@ -144,7 +144,7 @@ export function BotonReglas({ accent }: { accent: string }) {
             onClick={(e) => e.stopPropagation()}
             style={{
               width: "min(560px, 100%)",
-              maxHeight: "85vh",
+              maxHeight: "calc(85 * var(--vh, 1vh))",
               overflowY: "auto",
               background: T.surface,
               borderRadius: 12,

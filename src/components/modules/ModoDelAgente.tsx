@@ -155,7 +155,7 @@ export function ModoDelAgente({
               bottom: "calc(100% + 6px)",
               left: 0,
               zIndex: 30,
-              width: "min(320px, calc(100vw - 40px))",
+              width: "min(320px, calc(calc(100 * var(--vw, 1vw)) - 40px))",
               background: T.surface,
               border: `1px solid ${T.border}`,
               borderRadius: 12,

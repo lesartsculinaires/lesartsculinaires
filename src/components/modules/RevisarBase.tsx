@@ -71,7 +71,7 @@ export function RevisarBase({
         style={{
           width: "100%",
           maxWidth: 620,
-          maxHeight: "88vh",
+          maxHeight: "calc(88 * var(--vh, 1vh))",
           display: "flex",
           flexDirection: "column",
           background: T.surface,

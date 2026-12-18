@@ -11,6 +11,7 @@ import { useMarca } from "@/components/marca/MarcaContexto";
 import { SelectorDeMarca } from "@/components/marca/SelectorDeMarca";
 import { MODO_UNIFICADO } from "@/lib/marcas";
 import { useT } from "@/lib/i18n/idioma";
+import { SelectorDeTamano } from "@/components/SelectorDeTamano";
 
 interface Props {
   accent: string;
@@ -129,7 +130,7 @@ export function Sidebar({
         position: "sticky",
         top: 0,
         alignSelf: "flex-start",
-        height: "100vh",
+        height: "calc(100 * var(--vh, 1vh))",
       }}
     >
       {/* LAC sola sigue con su rótulo de texto; HC, con el logo; crm-peñagroup, con el selector. */}
@@ -282,6 +283,7 @@ export function Sidebar({
       >
         <div style={{ padding: "0 10px 8px", color: T.faint }}>
           <SelectorDeIdioma />
+          <SelectorDeTamano />
         </div>
         <button
           type="button"

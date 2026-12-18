@@ -288,7 +288,7 @@ export function NuevoChat({
           // 560 y no 460: con la plantilla armada al lado del formulario, a
           // 460 el texto entraba en columnas de cinco palabras.
           maxWidth: 560,
-          maxHeight: "86vh",
+          maxHeight: "calc(86 * var(--vh, 1vh))",
           display: "flex",
           flexDirection: "column",
           background: T.surface,

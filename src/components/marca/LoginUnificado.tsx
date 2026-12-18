@@ -5,7 +5,7 @@ import { CampoClave } from "@/components/ui/CampoClave";
 
 import { signOut } from "@/app/actions";
 import { registrarDispositivo } from "@/app/sesiones-actions";
-import { agenteCorto, tipoDeDispositivo } from "@/lib/dispositivo";
+import { agenteCorto, pantallaCorta, tipoDeDispositivo } from "@/lib/dispositivo";
 import { CLAVES_DE_MARCA, GALLETA_MARCA, MARCAS, type ClaveMarca } from "@/lib/marcas";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { olvidarModulo } from "@/lib/ultimoModulo";
@@ -78,7 +78,9 @@ export function LoginUnificado({
     const tactiles = navigator.maxTouchPoints ?? 0;
     await registrarDispositivo(
       tipoDeDispositivo(navigator.userAgent, tactiles),
-      agenteCorto(navigator.userAgent, tactiles),
+      // Con la pantalla (18/12/2026): «Chrome · Windows · 1536×864 al 125 %».
+      // Sirve para ver cómo le queda el CRM a cada quien sin preguntarle.
+      `${agenteCorto(navigator.userAgent, tactiles)} · ${pantallaCorta()}`,
     ).catch(() => undefined);
 
     olvidarModulo();
@@ -112,7 +114,7 @@ export function LoginUnificado({
     <div
       className="lac login-unificado"
       style={{
-        minHeight: "100vh",
+        minHeight: "calc(100 * var(--vh, 1vh))",
         display: "flex",
         flexWrap: "wrap",
         background: "#F6F7FA",

@@ -1119,6 +1119,29 @@ export function Inbox({
    */
   const [detallesEnTelefono, setDetallesEnTelefono] = useState(false);
   useEffect(() => setDetallesEnTelefono(false), [abierta]);
+  /*
+   * En una laptop de pantalla baja (18/12/2026) la etapa, el estado y las
+   * viñetas se pliegan detrás de «Etapa y etiquetas ▾» para que los mensajes
+   * tengan lugar. Lo que se elija queda en esta computadora para todos los
+   * chats. En un monitor grande y en el teléfono no se usa (ver globals.css).
+   */
+  const [detallesEnLaptop, setDetallesEnLaptop] = useState(false);
+  useEffect(() => {
+    try {
+      setDetallesEnLaptop(localStorage.getItem("crm.detalles-del-hilo") === "si");
+    } catch {
+      /* sin almacenamiento: plegado */
+    }
+  }, []);
+  const cambiarDetallesEnLaptop = () =>
+    setDetallesEnLaptop((v) => {
+      try {
+        localStorage.setItem("crm.detalles-del-hilo", v ? "no" : "si");
+      } catch {
+        /* sin almacenamiento */
+      }
+      return !v;
+    });
 
   /*
    * El historial de un hilo que quedó fuera de la ventana de la bandeja.
@@ -2294,7 +2317,7 @@ export function Inbox({
         display: "grid",
         gridTemplateColumns: soloHilo ? "1fr" : "minmax(240px, 320px) 1fr",
         gap: 12,
-        height: soloHilo ? "100%" : "calc(100vh - 150px)",
+        height: soloHilo ? "100%" : "calc(calc(100 * var(--vh, 1vh)) - 150px)",
         minHeight: soloHilo ? 0 : 420,
       }}
     >
@@ -3136,7 +3159,7 @@ export function Inbox({
           </div>
         )}
 
-        <div style={{ overflowY: "auto", flex: 1 }}>
+        <div className="bandeja-filas" style={{ overflowY: "auto", flex: 1 }}>
           {lista.length === 0 && (
             <p style={{ margin: 0, padding: 16, fontSize: 12.5, color: T.muted, lineHeight: 1.6 }}>
               {/*
@@ -3301,6 +3324,7 @@ export function Inbox({
       <div
         className="bandeja-hilo"
         data-detalles={detallesEnTelefono ? "si" : "no"}
+        data-detalles-laptop={detallesEnLaptop ? "si" : "no"}
         style={{
           background: T.surface,
           border: `1px solid ${T.border}`,
@@ -3408,6 +3432,28 @@ export function Inbox({
               )}
 
               <span className="acciones-del-hilo" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                {!soloHilo && (
+                  <button
+                    type="button"
+                    className="solo-pantalla-baja"
+                    data-ver-detalles-laptop
+                    onClick={cambiarDetallesEnLaptop}
+                    aria-expanded={detallesEnLaptop}
+                    style={{
+                      height: 30,
+                      padding: "0 10px",
+                      borderRadius: 7,
+                      fontSize: 12,
+                      border: `1px solid ${detallesEnLaptop ? accent : T.border}`,
+                      background: detallesEnLaptop ? softer(accent) : T.surface,
+                      color: accent,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {t("Etapa y etiquetas")} {detallesEnLaptop ? "▴" : "▾"}
+                  </button>
+                )}
                 <select
                   value={actual.vendedorId ?? ""}
                   onChange={(e) =>

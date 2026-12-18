@@ -78,7 +78,7 @@ export function ConfirmarBorrado({ leads, borrando, onCancelar, onConfirmar }: P
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "min(560px, 100%)",
-          maxHeight: "80vh",
+          maxHeight: "calc(80 * var(--vh, 1vh))",
           display: "flex",
           flexDirection: "column",
           background: T.surface,

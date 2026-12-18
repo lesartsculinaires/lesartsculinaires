@@ -838,7 +838,7 @@ export function Clientes({
           onKeyDown={teclas}
           style={{ overflowX: "auto", outline: "none" }}
         >
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <table className="tabla-clientes" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ background: T.paper }}>
                 <th style={{ ...th, width: 30, paddingRight: 0 }}>
@@ -1116,7 +1116,15 @@ const FilaCliente = memo(function FilaCliente({
             }
           />
         ) : (
-          o.producto
+          /* Un programa de nombre largo ensanchaba la tabla entera y en una
+             laptop se cortaba a la derecha: se recorta con «…» y el nombre
+             completo sale al pasar el mouse (18/12/2026). */
+          <span
+            title={o.producto}
+            style={{ display: "inline-block", maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", verticalAlign: "bottom" }}
+          >
+            {o.producto}
+          </span>
         )}
       </td>
       <td style={td}>

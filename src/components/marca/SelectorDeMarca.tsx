@@ -236,7 +236,7 @@ export function SelectorDeMarca({
             position: "absolute",
             left: 0,
             top: "calc(100% + 6px)",
-            width: "min(320px, 86vw)",
+            width: "min(320px, calc(86 * var(--vw, 1vw)))",
             zIndex: 140,
             background: "#ffffff",
             border: `1px solid ${T.border}`,

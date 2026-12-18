@@ -52,7 +52,7 @@ export function Aviso({
         right: 20,
         bottom: 20,
         zIndex: 120,
-        maxWidth: "calc(100vw - 40px)",
+        maxWidth: "calc(calc(100 * var(--vw, 1vw)) - 40px)",
         display: "flex",
         alignItems: "flex-start",
         gap: 11,

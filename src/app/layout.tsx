@@ -8,6 +8,7 @@ import { GALLETA_IDIOMA, type Idioma } from "@/lib/i18n/galleta";
 import { IdiomaProvider } from "@/lib/i18n/idioma";
 import { marcaDelPedido } from "@/lib/marca/servidor";
 import { MARCAS, MODO_UNIFICADO, variablesDeColor } from "@/lib/marcas";
+import { GUION_TAMANO } from "@/lib/tamanoDePantalla";
 
 import "./globals.css";
 
@@ -97,7 +98,14 @@ export default async function RootLayout({
       data-marca={marca}
       style={estilo}
       className={`${titulosLac.variable} ${cuerpoLac.variable} ${titulosHc.variable} ${cuerpoHc.variable}`}
+      // El guion del tamaño (abajo) le pone `zoom`, `--vh` y `--vw` al <html>
+      // antes de que React llegue: que no lo tome como un error.
+      suppressHydrationWarning
     >
+      <head>
+        {/* El tamaño del CRM para esta pantalla: ver @/lib/tamanoDePantalla. */}
+        <script dangerouslySetInnerHTML={{ __html: GUION_TAMANO }} />
+      </head>
       <body>
         <ProveedorDeMarca marca={marca}>
           <IdiomaProvider inicial={idioma}>{children}</IdiomaProvider>
