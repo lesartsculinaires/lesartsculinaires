@@ -154,6 +154,9 @@ let demoraMedia = 0;
 /** Contesta dentro de un rato, o ya mismo si no hay demora puesta. */
 const enUnRato = (ms, hacer) => (ms > 0 ? setTimeout(hacer, ms) : hacer());
 
+const limite = { nivel: "TIER_2K", calidad: "GREEN", falla: false, nuevoCampo: true };
+const limitePedidos = [];
+
 const servidor = http.createServer((req, res) => {
   // Un GET a `/__recibidos` devuelve lo que llegó hasta ahora. No es parte de
   // la API de Meta: es la ventana que la prueba usa para mirar adentro.
@@ -390,6 +393,51 @@ const servidor = http.createServer((req, res) => {
         : { name: "Les Arts Culinaires (banco)" };
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(salida));
+    return;
+  }
+
+  /*
+   * El límite del número de WhatsApp (18/12/2026): lo que el cuadro «Límite de
+   * Meta» de Envíos le pregunta. `POST /__limite` con {nivel, calidad, falla}
+   * lo cambia; `nuevoCampo: false` imita a un Meta que todavía no conoce
+   * `whatsapp_business_manager_messaging_limit`.
+   */
+  if (req.method === "POST" && req.url.startsWith("/__limite")) {
+    let cuerpo = "";
+    req.on("data", (c) => (cuerpo += c));
+    req.on("end", () => {
+      try {
+        Object.assign(limite, JSON.parse(cuerpo || "{}"));
+      } catch {}
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(limite));
+    });
+    return;
+  }
+  if (req.method === "GET" && /^\/v[\d.]+\/1210850100000\?fields=.*messaging_limit/.test(req.url)) {
+    limitePedidos.push(req.url);
+    const pideNuevo = req.url.includes("whatsapp_business_manager_messaging_limit");
+    if (limite.falla || (pideNuevo && limite.nuevoCampo === false)) {
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "(#100) Tried accessing nonexisting field", code: 100 } }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(
+      JSON.stringify({
+        ...(pideNuevo ? { whatsapp_business_manager_messaging_limit: limite.nivel } : {}),
+        messaging_limit_tier: limite.nivel,
+        quality_rating: limite.calidad,
+        display_phone_number: "+503 7000 0000",
+        verified_name: "Les Arts Culinaires (banco)",
+        id: "1210850100000",
+      }),
+    );
+    return;
+  }
+  if (req.method === "GET" && req.url.startsWith("/__limite-pedidos")) {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(limitePedidos));
     return;
   }
 

@@ -163,7 +163,7 @@ export function EnvioMasivo({
    * normal—, porque Meta cuenta lo mismo: el tope es de conversaciones
    * iniciadas por la empresa, venga de donde venga.
    */
-  const quedanHoy = cuantosQuedan(TOPE_DIARIO, prep?.mandadosHoy ?? 0);
+  const quedanHoy = cuantosQuedan(prep?.tope ?? TOPE_DIARIO, prep?.mandadosHoy ?? 0);
   const seDesborda = prep != null && prep.van > quedanHoy;
 
   const preparar = async () => {
@@ -421,7 +421,8 @@ export function EnvioMasivo({
               */}
               <p style={{ margin: "3px 0 0", fontSize: 11.5, color: T.muted }}>
                 {prep.mandadosHoy > 0 && `Hoy ya salieron ${prep.mandadosHoy}. `}
-                Quedan <strong>{quedanHoy}</strong> de las {TOPE_DIARIO.toLocaleString("es-SV")}{" "}
+                Quedan <strong>{Number.isFinite(quedanHoy) ? quedanHoy.toLocaleString("es-SV") : "sin tope"}</strong>
+                {Number.isFinite(prep.tope) ? ` de las ${prep.tope.toLocaleString("es-SV")}` : ""}{" "}
                 conversaciones que Meta deja iniciar por día, menos un{" "}
                 {Math.round((1 - MARGEN) * 100)}% que se reserva para lo que salga por el
                 chat normal.

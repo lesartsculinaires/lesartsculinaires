@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import { cancelarEnvio, reanudarTanda } from "@/app/envios-actions";
 import { BarraDeEnvio, useEnviosEnSegundoPlanoSiHay } from "@/components/envios/EnviosEnSegundoPlano";
+import { LimiteDeMeta } from "@/components/envios/LimiteDeMeta";
 import { T } from "@/lib/theme";
 import { comoSeLlama } from "@/lib/envios";
 import { conValores } from "@/lib/whatsapp/huecos";
@@ -84,6 +85,8 @@ export function Envios({
 
   if (envios.length === 0) {
     return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <LimiteDeMeta />
       <div style={{ ...aviso, background: T.surface, color: T.muted }}>
         <p style={{ margin: "0 0 8px", fontSize: 13.5, fontWeight: 600, color: T.ink }}>
           Todavía no se mandó ninguna campaña.
@@ -100,11 +103,13 @@ export function Envios({
           menos.
         </p>
       </div>
+      </div>
     );
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <LimiteDeMeta />
       {envios.map((e) => (
         <Tarjeta
           key={e.id}

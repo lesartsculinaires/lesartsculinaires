@@ -25,6 +25,7 @@ import {
   type Valor,
 } from "@/lib/envios";
 import type { ActionResult } from "@/app/actions";
+import { limiteDeMeta, type LimiteDeMeta } from "@/lib/whatsapp/limite";
 
 /**
  * Envíos masivos por WhatsApp.
@@ -88,6 +89,8 @@ export interface Preparado extends ActionResult {
   fuera: { porque: Descarte; cuantos: number; ejemplos: string[] }[];
   /** Cuántos destinatarios únicos salieron en las últimas 24 horas. */
   mandadosHoy: number;
+  /** El tope del día: el que dice Meta en vivo, o el escrito a mano. */
+  tope: number;
   /**
    * Quien manda tiene ficha de vendedor/a, así que puede quedarse con las
    * respuestas. Ver `quedarmeConLasRespuestas`.
@@ -107,6 +110,7 @@ const NADA: Preparado = {
   van: 0,
   fuera: [],
   mandadosHoy: 0,
+  tope: TOPE_DIARIO,
   puedeAtender: false,
   yaRecibieron: { cuantos: 0, ejemplos: [] },
 };
@@ -133,16 +137,37 @@ export async function prepararEnvio(
     return { ...NADA, ok: false, error: "No hay nadie seleccionado." };
   }
 
-  const { data: filas, error } = await supabase
-    .from("oportunidades")
-    .select("id, cliente_id, clientes(id, nombre, telefono, no_molestar)")
-    .in("id", oportunidadIds);
+  /*
+   * DE A QUINIENTOS (18/12/2026).
+   *
+   * Esto era una sola consulta con todos los ids, y la base nunca devuelve más
+   * de 1.000 filas por consulta: con 1.067 marcados, 67 quedaban afuera sin
+   * aviso y el masivo salía a 1.000. Ahora se pregunta en tramos y se juntan.
+   */
+  const ids = [...new Set(oportunidadIds)];
+  const filas: {
+    id: number;
+    cliente_id: number | null;
+    clientes: unknown;
+  }[] = [];
+  let error: { message?: string } | null = null;
+  for (const tramo of enTramos(ids, TRAMO)) {
+    const r = await supabase
+      .from("oportunidades")
+      .select("id, cliente_id, clientes(id, nombre, telefono, no_molestar)")
+      .in("id", tramo);
+    if (r.error) {
+      error = r.error;
+      break;
+    }
+    filas.push(...((r.data ?? []) as typeof filas));
+  }
 
   if (error) {
     if (/no_molestar/.test(error.message ?? "")) {
       return { ...NADA, ok: false, error: FALTA_MIGRACION };
     }
-    return { ...NADA, ok: false, error: error.message };
+    return { ...NADA, ok: false, error: error.message ?? "No se pudieron leer los leads." };
   }
 
   const candidatos: Candidato[] = ((filas ?? []) as unknown as Record<string, unknown>[]).map(
@@ -166,12 +191,18 @@ export async function prepararEnvio(
   // misma persona es lo que más hace que alguien bloquee el número.
   const recientes = new Set<number>();
   {
-    const { data } = await supabase.rpc("ya_le_mandamos", {
-      p_clientes: [...new Set(candidatos.map((c) => c.clienteId))],
-      p_dias: 7,
-    });
-    for (const r of (data ?? []) as { cliente_id: number }[]) {
-      recientes.add(Number(r.cliente_id));
+    // También de a tramos: con más de mil clientes, la respuesta se cortaba
+    // en mil filas y algunos «ya recibieron esta semana» no se avisaban.
+    const clientes = [...new Set(candidatos.map((c) => c.clienteId))];
+    for (const tramo of enTramos(clientes, TRAMO)) {
+      for (let desde = 0; ; desde += 1000) {
+        const { data } = await supabase
+          .rpc("ya_le_mandamos", { p_clientes: tramo, p_dias: 7 })
+          .range(desde, desde + 999);
+        const lote = (data ?? []) as { cliente_id: number }[];
+        for (const r of lote) recientes.add(Number(r.cliente_id));
+        if (lote.length < 1000) break;
+      }
     }
   }
 
@@ -246,6 +277,7 @@ export async function prepararEnvio(
     van: reparto.van.length,
     fuera: agrupar(reparto.fuera),
     mandadosHoy: Number(hoy ?? 0),
+    tope: await topeDelDia(),
     puedeAtender: miFicha != null,
     yaRecibieron: {
       cuantos: reparto.yaRecibieron.length,
@@ -843,7 +875,7 @@ export async function reanudarTanda(envioId: number): Promise<Reanudacion> {
    * el corte tiene que estar donde no se pueda saltar.
    */
   const { data: hoy } = await supabase.rpc("enviados_hoy");
-  const quedanHoy = cuantosQuedan(TOPE_DIARIO, Number(hoy ?? 0));
+  const quedanHoy = cuantosQuedan(await topeDelDia(), Number(hoy ?? 0));
   if (quedanHoy <= 0) {
     return {
       ...SIN_REANUDAR,
@@ -1171,4 +1203,49 @@ export async function noMolestar(clienteId: number, valor: boolean): Promise<Act
 
   revalidatePath("/");
   return { ok: true, error: null };
+}
+
+/**
+ * El tope del día: lo que dice Meta ahora (ver @/lib/whatsapp/limite) y, si
+ * Meta no contesta, el número escrito a mano en @/lib/envios.
+ */
+async function topeDelDia(): Promise<number> {
+  return (await limiteDeMeta())?.tope ?? TOPE_DIARIO;
+}
+
+export interface LimiteEnVivo {
+  /** Lo que contestó Meta; null si no se pudo preguntar. */
+  meta: LimiteDeMeta | null;
+  /** El tope que usa el CRM: el de Meta, o el escrito a mano. */
+  tope: number;
+  /** Destinatarios únicos de las últimas 24 horas, de esta marca. */
+  mandadosHoy: number;
+  /** Lo que queda hoy para un masivo, con el margen para el chat normal. */
+  quedanHoy: number;
+}
+
+/**
+ * El cuadro «Límite de Meta» de Envíos (18/12/2026): el límite y la calidad
+ * del número leídos de Meta, lo que salió hoy y lo que queda. `forzar` es el
+ * botón «Actualizar»: pregunta de nuevo aunque haya una respuesta guardada.
+ */
+export async function limiteEnVivo(forzar = false): Promise<LimiteEnVivo> {
+  const supabase = await getServerClient();
+  const meta = await limiteDeMeta(forzar);
+  const tope = meta?.tope ?? TOPE_DIARIO;
+  let mandadosHoy = 0;
+  if (supabase) {
+    const { data } = await supabase.rpc("enviados_hoy");
+    mandadosHoy = Number(data ?? 0);
+  }
+  return { meta, tope, mandadosHoy, quedanHoy: cuantosQuedan(tope, mandadosHoy) };
+}
+
+/** Cuántos ids por consulta: lejos del tope de mil filas y de una dirección demasiado larga. */
+const TRAMO = 500;
+
+function enTramos<T>(lista: T[], tamano: number): T[][] {
+  const salida: T[][] = [];
+  for (let i = 0; i < lista.length; i += tamano) salida.push(lista.slice(i, i + tamano));
+  return salida;
 }
