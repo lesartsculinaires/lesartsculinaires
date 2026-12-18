@@ -168,6 +168,8 @@ export const EN: Record<string, string> = {
   "Enseñar a Mathieu": "Teach Mathieu",
   "Entrenamiento Mathieu": "Mathieu training",
   "Solicitudes": "Requests",
+  "Buscar por nombre, teléfono o palabra clave": "Search by name, phone or keyword",
+  "Buscando en los mensajes…": "Searching the messages…",
   "Desbloquear para el equipo": "Unlock for the team",
   "Volver a bloquear": "Lock again",
   "Desbloqueado: el equipo puede contestar. Al contestar, el agente se hace a un lado.": "Unlocked: the team can reply. When someone replies, the agent steps aside.",

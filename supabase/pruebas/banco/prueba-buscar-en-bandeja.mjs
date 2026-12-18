@@ -124,7 +124,7 @@ console.log("── la barra está ──");
 {
   await foto("1-barra");
   es("hay una caja de búsqueda", await caja().count(), 1);
-  es("con su ayuda escrita", await caja().getAttribute("placeholder"), "Buscar por nombre, teléfono o mensaje");
+  es("con su ayuda escrita", await caja().getAttribute("placeholder"), "Buscar por nombre, teléfono o palabra clave");
 }
 
 console.log("\n── busca por nombre ──");
@@ -167,7 +167,7 @@ console.log("\n── Y ENCUENTRA EN OTRA RED ──");
 
   es("PERO BUSCÁNDOLA SÍ APARECE", /Insta Buscable/.test(await hilos()), true);
   const t = (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
-  es("y se avisa que se buscó en todo", /buscando en todas las redes/.test(t), true);
+  es("y se avisa que se buscó en todo", /de todas las redes/.test(t), true);
 }
 
 console.log("\n── por teléfono, escrito de cualquier forma ──");

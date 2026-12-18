@@ -8,6 +8,7 @@ import { archivar, marcar, marcarLeida } from "@/app/whatsapp-actions";
 import { AvisoDeReglas, BotonReglas } from "@/components/modules/ReglasDelEquipo";
 import {
   aceptarSolicitud,
+  buscarEnMensajes,
   abrirLeadDelHilo,
   asignar,
   enviarArchivo,
@@ -239,6 +240,19 @@ const horaCorta = (iso: string) =>
   dia(iso) === dia(new Date().toISOString()) ? hora(iso) : `${dia(iso)} ${hora(iso)}`;
 
 /** El verde de los chats que lleva el agente IA (26/11/2026). */
+/**
+ * Un pedazo del mensaje alrededor de la palabra buscada (18/12/2026), para que
+ * en la fila se vea dónde aparece y no el comienzo de un mensaje largo.
+ */
+function recorteAlrededor(texto: string, termino: string): string {
+  const sinTildes = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const plano = sinTildes(texto);
+  const palabra = sinTildes(termino).trim().split(/\s+/)[0] ?? "";
+  const donde = palabra ? plano.indexOf(palabra) : -1;
+  if (donde <= 25) return texto;
+  return "…" + texto.slice(donde - 25);
+}
+
 /** El color de los mensajes de la persona destacada (Alexandra / Raquel). */
 const COLOR_DESTACADA = "#0E6B5C";
 
@@ -760,6 +774,45 @@ export function Inbox({
 
   const buscando = hayBusqueda(busqueda);
 
+  /*
+   * PALABRAS CLAVE EN TODOS LOS MENSAJES (18/12/2026).
+   *
+   * Lo cargado en la bandeja alcanza para nombre, teléfono, @usuario, viñetas
+   * y último mensaje. Para cualquier otra palabra dicha en la conversación
+   * —«beca», «sábado», «comprobante»— se le pregunta a la base, un momento
+   * después de que se deja de escribir. Por chat se guarda el mensaje que
+   * coincide, para mostrarlo en la fila en vez del último.
+   */
+  const [coincidencias, setCoincidencias] = useState<Map<number, string>>(() => new Map());
+  const [buscandoEnMensajes, setBuscandoEnMensajes] = useState(false);
+  useEffect(() => {
+    if (!buscando) {
+      setCoincidencias(new Map());
+      setBuscandoEnMensajes(false);
+      return;
+    }
+    let vigente = true;
+    setBuscandoEnMensajes(true);
+    const espera = window.setTimeout(() => {
+      void buscarEnMensajes(busqueda)
+        .then((r) => {
+          if (!vigente) return;
+          setCoincidencias(new Map(r.resultados.map((x) => [x.conversacionId, x.texto])));
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (vigente) setBuscandoEnMensajes(false);
+        });
+    }, 350);
+    return () => {
+      vigente = false;
+      window.clearTimeout(espera);
+    };
+  }, [buscando, busqueda]);
+
+  /** El nombre de cada viñeta, para que se pueda buscar por viñeta. */
+  const nombreDeEtiqueta = useMemo(() => new Map(etiquetas.map((e) => [e.id, e.nombre])), [etiquetas]);
+
   /** Las fichas del área académica. Ver la sección «Académico». */
   const academicos = useMemo(
     () => new Set(cat.vendedores.filter((v) => v.academico).map((v) => v.id)),
@@ -825,7 +878,14 @@ export function Inbox({
                 (clientesDeLaBase == null || (c.clienteId != null && clientesDeLaBase.has(c.clienteId))) &&
                 (clientesDelEnvioPuesto == null ||
                   (c.clienteId != null && clientesDelEnvioPuesto.has(c.clienteId)))))) &&
-            (!buscando || coincideHilo(c, busqueda, nombreEnElCrm(c.clienteId))),
+            (!buscando ||
+              coincidencias.has(c.id) ||
+              coincideHilo(
+                c,
+                busqueda,
+                nombreEnElCrm(c.clienteId),
+                c.etiquetaIds.map((id) => nombreDeEtiqueta.get(id)),
+              )),
         )
         /*
          * Las fijadas arriba, el resto por actividad.
@@ -840,7 +900,7 @@ export function Inbox({
          * nueva que no importa, que es justo el problema que fijar resuelve.
          */
         .sort((a, b) => Number(b.fijada) - Number(a.fijada)),
-    [conversaciones, verArchivadas, verTodas, soloSinAsignar, soloPendientes, soloMonitoreo, soloSolicitudes, vistaIg, porVendedor, abiertos, porEtiqueta, buscando, busqueda, nombreEnElCrm, contestadasIds, clientesDeLaBase, clientesDelEnvioPuesto, academicos, area],
+    [conversaciones, verArchivadas, verTodas, soloSinAsignar, soloPendientes, soloMonitoreo, soloSolicitudes, vistaIg, porVendedor, abiertos, porEtiqueta, buscando, busqueda, coincidencias, nombreDeEtiqueta, nombreEnElCrm, contestadasIds, clientesDeLaBase, clientesDelEnvioPuesto, academicos, area],
   );
 
   /** Cuántos hilos hay de cada red, para la fila de pestañas. */
@@ -2005,6 +2065,10 @@ export function Inbox({
               */}
               {soloMonitoreo && c.alertaAgente?.motivo
                 ? `${t("Motivo")}: ${c.alertaAgente.motivo}`
+                : buscando && coincidencias.has(c.id)
+                ? /* Buscando una palabra: el mensaje donde aparece, recortado
+                     alrededor de la palabra para que se vea en la línea. */
+                  `🔎 ${recorteAlrededor(textoPlano(coincidencias.get(c.id) ?? ""), busqueda)}`
                 : c.ultimoTexto == null
                 ? "—"
                 : canalDe(c.canal).puede.formato === "si"
@@ -2087,7 +2151,7 @@ export function Inbox({
         );
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lista, tope, abierta, leadDe, variasRedes, etiquetas, cat.vendedores, accent, soft, onRefrescar, onVerFicha, t, soloMonitoreo],
+    [lista, tope, abierta, leadDe, variasRedes, etiquetas, cat.vendedores, accent, soft, onRefrescar, onVerFicha, t, soloMonitoreo, buscando, busqueda, coincidencias],
   );
 
   if (conociendo && resumenCon?.puede) {
@@ -2601,7 +2665,7 @@ export function Inbox({
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder={t("Buscar por nombre, teléfono o mensaje")}
+              placeholder={t("Buscar por nombre, teléfono o palabra clave")}
               aria-label={t("Buscar una conversación")}
               style={{
                 width: "100%",
@@ -2698,8 +2762,10 @@ export function Inbox({
           {buscando && (
             <p style={{ margin: "6px 0 0", fontSize: 11, color: T.muted }}>
               {lista.length === 0
-                ? t("No hay ninguna conversación con eso.")
-                : `${lista.length} ${lista.length === 1 ? "conversación" : "conversaciones"}, buscando en todas las redes y también en las archivadas.`}
+                ? buscandoEnMensajes
+                  ? t("Buscando en los mensajes…")
+                  : t("No hay ninguna conversación con eso.")
+                : `${lista.length} ${lista.length === 1 ? "conversación" : "conversaciones"}, buscando en nombres, viñetas y en todos los mensajes, de todas las redes y también en las archivadas.`}
             </p>
           )}
 

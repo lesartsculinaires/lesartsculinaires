@@ -6,7 +6,7 @@ import { personaDestacada } from "@/lib/crm/destacada";
 import { revalidatePath } from "next/cache";
 
 import { abrirOportunidad, altaLead } from "@/lib/crm/altaLead";
-import type { Coincidencia } from "@/lib/duplicados";
+import { normalizarTexto, type Coincidencia } from "@/lib/duplicados";
 import { anotarSeguimientoDeNota } from "@/lib/crm/notaConSeguimiento";
 import { bloqueoDelAgente, esNotaQueApagaAlAgente } from "@/lib/agente/bloqueo";
 import { getServerClient, getUser } from "@/lib/supabase/server";
@@ -2019,4 +2019,43 @@ export async function aceptarSolicitud(conversacionId: number): Promise<{ ok: bo
   if (error) return { ok: false, error: error.message };
   if (!data || data.length === 0) return { ok: false, error: "No tenés permiso para cambiar este chat." };
   return { ok: true, error: null };
+}
+
+/**
+ * Busca palabras clave en el texto de TODOS los mensajes (18/12/2026).
+ *
+ * El buscador de la bandeja ya mira el nombre, el teléfono, el @usuario y el
+ * último mensaje de lo que tiene cargado. Esto suma lo que no tiene: cualquier
+ * mensaje de cualquier momento, también las notas internas. Lo hace la base
+ * (`buscar_en_mensajes`), con los permisos de quien busca.
+ *
+ * Devuelve, por conversación, el mensaje más nuevo que coincide, para
+ * mostrarlo en la fila. Sin la migración, devuelve vacío y el buscador sigue
+ * como antes.
+ */
+export async function buscarEnMensajes(
+  termino: string,
+): Promise<{ resultados: { conversacionId: number; texto: string }[]; error: string | null }> {
+  const palabras = normalizarTexto(termino)
+    .split(" ")
+    .filter((w) => w.length >= 2)
+    .slice(0, 6);
+  if (palabras.join("").length < 3) return { resultados: [], error: null };
+
+  const supabase = await getServerClient();
+  if (!supabase || !(await getUser())) return { resultados: [], error: null };
+
+  const { data, error } = await supabase.rpc("buscar_en_mensajes", { p_palabras: palabras, p_limite: 300 });
+  if (error) {
+    // 42883 / PGRST202: la función no está todavía. No es un error para quien busca.
+    if (error.code === "42883" || error.code === "PGRST202") return { resultados: [], error: null };
+    return { resultados: [], error: error.message };
+  }
+  return {
+    resultados: ((data ?? []) as { conversacion_id: unknown; texto: unknown }[]).map((r) => ({
+      conversacionId: Number(r.conversacion_id),
+      texto: String(r.texto ?? ""),
+    })),
+    error: null,
+  };
 }

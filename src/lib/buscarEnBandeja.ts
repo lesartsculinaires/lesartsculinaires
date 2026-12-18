@@ -73,6 +73,8 @@ export function coincideHilo(
   hilo: HiloBuscable,
   termino: string,
   nombreEnElCrm?: string | null,
+  /** Más texto donde buscar: las viñetas del hilo, por ejemplo (18/12/2026). */
+  extras?: (string | null | undefined)[],
 ): boolean {
   const q = normalizarTexto(termino);
   if (q === "") return true;
@@ -96,14 +98,31 @@ export function coincideHilo(
    * nunca la pone. Que una de las dos formas no encuentre nada haría parecer
    * que ese lead no está.
    */
-  const donde = [hilo.nombrePerfil, nombreEnElCrm, hilo.ultimoTexto, hilo.usuario];
+  const donde = [hilo.nombrePerfil, nombreEnElCrm, hilo.ultimoTexto, hilo.usuario, ...(extras ?? [])];
   const sinArroba = q.replace(/^@+/, "");
-  return donde.some(
-    (t) =>
-      t != null &&
-      (normalizarTexto(t).includes(q) ||
-        (sinArroba !== "" && normalizarTexto(t.replace(/^@+/, "")).includes(sinArroba))),
-  );
+  if (
+    donde.some(
+      (t) =>
+        t != null &&
+        (normalizarTexto(t).includes(q) ||
+          (sinArroba !== "" && normalizarTexto(t.replace(/^@+/, "")).includes(sinArroba))),
+    )
+  ) {
+    return true;
+  }
+
+  /*
+   * Varias palabras, en cualquier orden y en cualquier parte (18/12/2026):
+   * «sabado pasteleria» encuentra al que tiene la viñeta «pastelería» y
+   * preguntó por el sábado. Todas tienen que estar; una sola no alcanza.
+   */
+  const palabras = sinArroba.split(" ").filter((w) => w !== "");
+  if (palabras.length < 2) return false;
+  const todo = donde
+    .filter((t): t is string => t != null)
+    .map((t) => normalizarTexto(t.replace(/^@+/, "")))
+    .join(" ");
+  return palabras.every((w) => todo.includes(w));
 }
 
 /**
