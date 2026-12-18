@@ -3609,6 +3609,8 @@ export function Inbox({
             >
               {delHilo.map((m, i) => {
                 const mio = m.direccion === "saliente";
+                /* Letra blanca sólo sobre la burbuja de color: en la nota interna (amarilla) no se lee. */
+                const sobreColor = mio && !m.privado;
                 // El día cambió respecto del mensaje anterior: va un separador.
                 const nuevoDia = i === 0 || claveDeDia(delHilo[i - 1].creadoEn) !== claveDeDia(m.creadoEn);
                 // Sólo los propios llevan acuse: de un mensaje que mandó el
@@ -3693,7 +3695,7 @@ export function Inbox({
                         lo que la persona escribió es una cosa y de dónde venía
                         es otra. WhatsApp lo dibuja igual, por lo mismo.
                       */}
-                      {m.origen && <DeDondeVino origen={m.origen} mio={mio} />}
+                      {m.origen && <DeDondeVino origen={m.origen} mio={sobreColor} />}
                       {/*
                         El texto, dibujado como lo dibuja el teléfono.
 
@@ -3737,7 +3739,7 @@ export function Inbox({
                         hora, y en el gris de todo lo demás se pierde.
                       */}
                       {m.tipo === "cita" ? (
-                        <CitaMensaje texto={m.texto} mio={mio} />
+                        <CitaMensaje texto={m.texto} mio={sobreColor} />
                       ) : (
                         !contactos[m.id] && (
                           <TextoConFormato
@@ -3767,7 +3769,7 @@ export function Inbox({
                       {contactos[m.id] && (
                         <ContactoDelMensaje
                           contactos={contactos[m.id]}
-                          mio={mio}
+                          mio={sobreColor}
                           onAbierto={onRefrescar}
                         />
                       )}
