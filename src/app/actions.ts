@@ -2049,8 +2049,16 @@ export interface CambioEnLote {
 
 const CAMPOS_EN_LOTE = ["vendedor_id", "etapa_id", "producto_id", "estado_id"] as const;
 
-/** Cuántas se pueden tocar de una vez. */
-const TOPE_LOTE = 300;
+/**
+ * Cuántas se pueden tocar de una vez.
+ *
+ * Era 300 porque los ids iban en la dirección del pedido. Desde el 19/12/2026
+ * van en el cuerpo, a `cambiar_oportunidades_en_lote` (una sola sentencia en
+ * la base), y el tope es el de la función. Si la función todavía no está, se
+ * usa el camino de antes y vuelve el tope viejo (`TOPE_SIN_FUNCION`).
+ */
+const TOPE_LOTE = 20_000;
+const TOPE_SIN_FUNCION = 300;
 
 /**
  * Borra los leads seleccionados. Sólo dirección.
@@ -2135,15 +2143,25 @@ export async function actualizarVarias(
     return { ok: false, error: "No se pidió ningún cambio." };
   }
 
-  const { data, error } = await supabase
-    .from("oportunidades")
-    .update(patch)
-    .in("id", limpios)
-    .select("id");
-
-  if (error) return { ok: false, error: error.message };
-
-  const cuantas = (data ?? []).length;
+  let cuantas: number;
+  const enLote = await supabase.rpc("cambiar_oportunidades_en_lote", { p_ids: limpios, p_cambio: patch });
+  if (!enLote.error) {
+    cuantas = Number(enLote.data ?? 0);
+  } else if (/PGRST202|42883|does not exist|schema cache/i.test(`${enLote.error.code} ${enLote.error.message}`)) {
+    // Sin la migración 20261219120000_cambio_en_lote.sql: el camino de antes.
+    if (limpios.length > TOPE_SIN_FUNCION) {
+      return { ok: false, error: `Son demasiadas de una vez: el tope es ${TOPE_SIN_FUNCION}.` };
+    }
+    const { data, error } = await supabase
+      .from("oportunidades")
+      .update(patch)
+      .in("id", limpios)
+      .select("id");
+    if (error) return { ok: false, error: error.message };
+    cuantas = (data ?? []).length;
+  } else {
+    return { ok: false, error: enLote.error.message.split("\n")[0] };
+  }
 
   // Menos de las pedidas quiere decir que a algunas no llegan los permisos de
   // quien está trabajando. Decirlo es mejor que un «listo» que esconde que la
