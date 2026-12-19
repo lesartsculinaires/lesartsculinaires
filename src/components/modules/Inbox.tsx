@@ -113,6 +113,10 @@ interface Props {
    */
   soloNotas?: boolean;
   /**
+   * Puede entrar a los chats del agente: dirección (17/12/2026) o un rol con
+   * «Desbloquear agente para contestar» (19/12/2026). El nombre quedó del
+   * principio, cuando era sólo dirección.
+   *
    * Dirección (17/12/2026): entra siempre a los chats que atiende el agente.
    * Al resto del equipo esos chats se le bloquean hasta que el agente marca
    * «Necesita atención». El servidor lo frena igual (`lib/agente/bloqueo`).
@@ -4038,7 +4042,7 @@ export function Inbox({
                   </span>
                 ) : esAdmin && idAtencion != null && !actual.etiquetaIds.includes(idAtencion) ? (
                   <>
-                    {t("Lleva el seguimiento de este lead. Para las asesoras está bloqueado; dirección puede escribir, y si escribes el agente se hace a un lado.")}{" "}
+                    {t("Lleva el seguimiento de este lead. Para las asesoras está bloqueado; tú puedes escribir (dirección o «Desbloquear agente» en tu rol), y si escribes el agente se hace a un lado.")}{" "}
                     {/*
                       DESBLOQUEAR (17/12/2026): sólo dirección. Pone la misma
                       viñeta con que el agente pide ayuda, así la asesora entra

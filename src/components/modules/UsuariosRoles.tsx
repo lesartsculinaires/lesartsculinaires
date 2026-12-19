@@ -296,6 +296,17 @@ export function UsuariosRoles({
     }
   };
 
+  const cambiarDesbloqueaAgente = async (id: number, si: boolean) => {
+    setBusy(true);
+    const r = await actualizarRol(id, { desbloquea_agente: si });
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+    else {
+      setError(null);
+      onRefresh();
+    }
+  };
+
   const cambiarSoloSusEnvios = async (id: number, si: boolean) => {
     setBusy(true);
     // Con la casilla no se «ve todo»: la regla es lo suyo, lo sin asignar y sus envíos.
@@ -1278,6 +1289,29 @@ export function UsuariosRoles({
                         <span style={{ display: "block", color: T.faint, fontSize: 11, lineHeight: 1.45 }}>
                           Ve lo asignado a su ficha, los leads sin asignar (para armar envíos) y los clientes a los que
                           les mandó un envío. En la bandeja sólo deja notas internas: contestan las asesoras.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+                  {/* «Desbloquear agente para contestar» (19/12/2026). */}
+                  {r.desbloqueaAgente !== undefined && !r.esAdmin && (
+                    <label
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ marginTop: 8, display: "flex", alignItems: "flex-start", gap: 7, fontSize: 12, color: T.ink, cursor: "pointer" }}
+                    >
+                      <input
+                        type="checkbox"
+                        data-desbloquea-agente={r.id}
+                        checked={r.desbloqueaAgente}
+                        disabled={busy}
+                        onChange={(e) => void cambiarDesbloqueaAgente(r.id, e.target.checked)}
+                        style={{ marginTop: 2 }}
+                      />
+                      <span>
+                        Desbloquear agente para contestar
+                        <span style={{ display: "block", color: T.faint, fontSize: 11, lineHeight: 1.45 }}>
+                          Puede escribir en los chats que atiende el agente de IA, aunque estén bloqueados, y poner o
+                          quitar «Necesita atención», igual que dirección. Si escribe, el agente se hace a un lado.
                         </span>
                       </span>
                     </label>

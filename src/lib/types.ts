@@ -531,6 +531,12 @@ export interface Rol {
    */
   soloSusEnvios?: boolean;
   /**
+   * Contesta en los chats que atiende el agente de IA y pone o quita
+   * «Necesita atención», como dirección (19/12/2026). Sin definir mientras no
+   * esté la migración 20261223120000.
+   */
+  desbloqueaAgente?: boolean;
+  /**
    * Ve todos los clientes, pero en el Pipeline sólo sus propios leads.
    *
    * Estrecha nada más el tablero. Existe porque `veTodo` es una sola llave

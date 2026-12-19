@@ -511,6 +511,7 @@ export async function actualizarRol(
     disp_celular?: number;
     disp_tablet?: number;
     solo_sus_envios?: boolean;
+    desbloquea_agente?: boolean;
   },
 ): Promise<ActionResult> {
   const supabase = await getServerClient();

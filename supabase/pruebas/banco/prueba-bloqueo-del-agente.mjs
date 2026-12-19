@@ -194,7 +194,7 @@ console.log("── la asesora no puede desbloquearse sola ──");
     }
   };
   es("la base no deja que una asesora ponga «Necesita atención»",
-    /Sólo dirección puede desbloquear/.test(correr(comoQuien("44444444-0000-0000-0000-000000000004"))), true);
+    /puede desbloquear un chat del agente/.test(correr(comoQuien("44444444-0000-0000-0000-000000000004"))), true);
   es("a dirección sí", /ERROR/.test(correr(comoQuien("cccccccc-0000-0000-0000-000000000003"))), false);
   es("ni el agente ni la llave de servicio quedan frenados",
     /ERROR/.test(correr(`begin; insert into public.conversacion_etiquetas (conversacion_id, etiqueta_id) values (${CONV}, ${ATENCION}); rollback;`)), false);

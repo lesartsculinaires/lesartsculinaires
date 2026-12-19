@@ -44,7 +44,7 @@ export async function fetchAccesos(userId: string): Promise<{
    * cuatro veces lo que tardaba una. Separadas siguen estando, por lo que
    * explica cada una; lo que cambió es que ya no se esperan.
    */
-  const [mods, rls, perms, usrs, casillaPropios, casillaReparto, vends, dispositivos, casillaSoloEnvios] = await Promise.all([
+  const [mods, rls, perms, usrs, casillaPropios, casillaReparto, vends, dispositivos, casillaSoloEnvios, casillaDesbloquea] = await Promise.all([
     supabase.from("modulos").select("clave, nombre, padre, orden").order("orden"),
     supabase.from("roles").select("id, nombre, descripcion, activo, es_admin, ve_todo").order("nombre"),
     supabase.from("rol_permisos").select("*"),
@@ -57,6 +57,8 @@ export async function fetchAccesos(userId: string): Promise<{
     supabase.from("roles").select("id, disp_computadora, disp_celular, disp_tablet"),
     // «Solo sus envíos» (20261203120000), aparte y tolerante por lo mismo.
     supabase.from("roles").select("id, solo_sus_envios"),
+    // «Desbloquear agente y contestar» (20261223120000), aparte y tolerante.
+    supabase.from("roles").select("id, desbloquea_agente"),
   ]);
 
   /*
@@ -95,6 +97,13 @@ export async function fetchAccesos(userId: string): Promise<{
       for (const r of (data ?? []) as Row[]) {
         if (r.recibe_leads === true) recibenLeads.add(Number(r.id));
       }
+    }
+  }
+
+  const desbloqueanAgente = new Set<number>();
+  if (!casillaDesbloquea.error) {
+    for (const r of (casillaDesbloquea.data ?? []) as Row[]) {
+      if (r.desbloquea_agente === true) desbloqueanAgente.add(Number(r.id));
     }
   }
 
@@ -149,6 +158,7 @@ export async function fetchAccesos(userId: string): Promise<{
     dispositivos: dispositivosDe.get(Number(r.id)) ?? null,
     // Sin la columna queda sin definir y la pantalla no muestra la casilla.
     soloSusEnvios: casillaSoloEnvios.error ? undefined : soloSusEnvios.has(Number(r.id)),
+    desbloqueaAgente: casillaDesbloquea.error ? undefined : desbloqueanAgente.has(Number(r.id)),
   }));
 
   const usuarios: Usuario[] = rows(usrs).map((r) => ({

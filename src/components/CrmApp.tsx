@@ -595,6 +595,12 @@ export default function CrmApp({
    * comprobado que la persona no lo es.
    */
   const rolActual = accesos.roles.find((r) => r.id === accesos.yo?.rolId);
+  /**
+   * Entra a los chats que atiende el agente de IA: dirección, o un rol con
+   * «Desbloquear agente para contestar» (19/12/2026). El servidor lo comprueba
+   * igual (`lib/agente/bloqueo`); esto es para que la pantalla no lo bloquee.
+   */
+  const puedeDesbloquearAgente = accesos.esAdmin || rolActual?.desbloqueaAgente === true;
   const rol =
     rolActual?.nombre ??
     (faltaMigracionAccesos ? null : accesos.esAdmin ? "Administrador" : "Ventas");
@@ -1230,7 +1236,7 @@ export default function CrmApp({
               faltaMigracion={faltaMigracionInbox}
               puedeResponder={puedeResponderWhatsapp}
               soloNotas={!accesos.esAdmin && rolActual?.soloSusEnvios === true}
-              esAdmin={accesos.esAdmin}
+              esAdmin={puedeDesbloquearAgente}
               abrirHilo={hiloAAbrir}
               onLlamar={
                 puedeLlamarPorWhatsapp
@@ -1493,7 +1499,7 @@ export default function CrmApp({
                     canalesConectados={canalesConectados}
                     puedeResponder={puedeResponderWhatsapp}
               soloNotas={!accesos.esAdmin && rolActual?.soloSusEnvios === true}
-              esAdmin={accesos.esAdmin}
+              esAdmin={puedeDesbloquearAgente}
                     accent={accent}
                     onRefrescar={refrescarBandeja}
                     onLlamar={

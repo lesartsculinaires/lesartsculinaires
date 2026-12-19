@@ -15,7 +15,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  *
  *   BLOQUEADO     agente_activo y sin la viñeta «Necesita atención».
  *   QUIÉN PUEDE   Dirección (`es_admin`) siempre: es quien responde si algo sale
- *                 mal y no puede quedar sin manera de entrar.
+ *                 mal y no puede quedar sin manera de entrar. Y desde el
+ *                 19/12/2026, los roles con la casilla «Desbloquear agente y
+ *                 contestar» (`roles.desbloquea_agente`).
  *   QUÉ SE PUEDE  Las notas internas: no le llegan al cliente. Lo que no se
  *                 puede es apagar el agente con una nota «#agente off».
  *
@@ -33,6 +35,19 @@ export const MENSAJE_BLOQUEO =
 const normal = (s: string) => s.trim().toLowerCase().normalize("NFC");
 
 /**
+ * ¿Quien está en sesión puede entrar a los chats del agente? Dirección, o un
+ * rol con la casilla «Desbloquear agente y contestar» (19/12/2026,
+ * `puede_desbloquear_agente`). Sin esa función en la base —todavía sin la
+ * migración 20261223120000— vale lo de antes: sólo dirección.
+ */
+export async function puedeDesbloquearAgente(supabase: SupabaseClient): Promise<boolean> {
+  const { data, error } = await supabase.rpc("puede_desbloquear_agente");
+  if (!error) return data === true;
+  const { data: esAdmin } = await supabase.rpc("es_admin");
+  return esAdmin === true;
+}
+
+/**
  * Null si quien está en sesión puede escribirle al cliente de este chat; el
  * motivo, si el agente lo tiene bloqueado.
  */
@@ -41,8 +56,7 @@ export async function bloqueoDelAgente(
   conversacionId: number,
 ): Promise<string | null> {
   try {
-    const { data: esAdmin } = await supabase.rpc("es_admin");
-    if (esAdmin === true) return null;
+    if (await puedeDesbloquearAgente(supabase)) return null;
 
     const { data: conv, error } = await supabase
       .from("conversaciones")

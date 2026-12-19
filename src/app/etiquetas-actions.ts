@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { normalizarTexto } from "@/lib/duplicados";
 import { getServerClient, getUser } from "@/lib/supabase/server";
 import type { Etiqueta } from "@/lib/types";
+import { puedeDesbloquearAgente } from "@/lib/agente/bloqueo";
 
 /**
  * Etiquetas de la bandeja.
@@ -215,9 +216,11 @@ export async function marcarConversacion(
      */
     const { data: vineta } = await supabase.from("etiquetas").select("nombre").eq("id", etiquetaId).maybeSingle();
     if (String(vineta?.nombre ?? "").trim().toLowerCase() === "necesita atención") {
-      const { data: esAdmin } = await supabase.rpc("es_admin");
-      if (esAdmin !== true) {
-        return { ok: false, error: "Sólo dirección puede desbloquear un chat del agente («Necesita atención»)." };
+      if (!(await puedeDesbloquearAgente(supabase))) {
+        return {
+          ok: false,
+          error: "Sólo dirección o quien tenga «Desbloquear agente» en su rol puede desbloquear un chat del agente («Necesita atención»).",
+        };
       }
     }
 
