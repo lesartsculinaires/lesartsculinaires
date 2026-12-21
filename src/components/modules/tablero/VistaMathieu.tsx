@@ -140,32 +140,83 @@ export function VistaMathieu({
           Todavía no hay cambios. Se hacen en el Inbox, en «{entrenamiento}».
         </p>
       ) : (
-        <div data-mathieu-cambios style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {m.ultimos.map((c, i) => (
-            <article key={`${c.en}-${i}`} data-cambio style={{ border: `1px solid ${BORDE}`, borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8 }}>
-                <span style={{ fontSize: 12.5, color: TINTA }}>
-                  <b>{c.situacion}</b>
-                  <span style={{ color: SUAVE }}> · {c.quien ?? "Equipo"} · {cuando(c.en)}</span>
-                </span>
-                {c.estado === "desactivado" && (
-                  <span style={{ fontSize: 11, fontWeight: 600, padding: "1px 8px", borderRadius: 9, background: "#EEF0F4", color: "#5B6478" }}>Desactivado</span>
-                )}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                  <span style={{ fontSize: 10.5, fontWeight: 600, color: SUAVE, letterSpacing: "0.04em" }}>ANTES CONTESTABA</span>
-                  <span style={{ padding: "7px 10px", borderRadius: 8, background: AZUL, color: "#fff", fontSize: 12, lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{c.textoAgente}</span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                  <span style={{ fontSize: 10.5, fontWeight: 600, color: MORADO, letterSpacing: "0.04em" }}>AHORA DEBE CONTESTAR</span>
-                  <span style={{ padding: "7px 10px", borderRadius: 8, background: MORADO_FONDO, color: TINTA, fontSize: 12, lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{c.respuestaDeseada}</span>
-                </div>
-              </div>
-            </article>
+        /*
+         * COMPRIMIDO (21/12/2026). Cada cambio ocupa dos renglones —el título y
+         * «antes → ahora» cortados en una línea— y se abre con un clic para
+         * leerlo entero. Se ven los primeros cinco; el resto, en «Ver los N
+         * anteriores». Antes cada cambio mostraba las dos respuestas completas
+         * y la sección obligaba a bajar y bajar.
+         *
+         * Con <details> y no con estado de React: este archivo también se dibuja
+         * en el sitio de Dirección, donde puede no haber JavaScript del CRM.
+         */
+        <div data-mathieu-cambios style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <style>{`
+            [data-mathieu-cambios] details[data-cambio] > summary { list-style: none; cursor: pointer; }
+            [data-mathieu-cambios] details[data-cambio] > summary::-webkit-details-marker { display: none; }
+            [data-mathieu-cambios] details[data-cambio][open] .vista-previa { display: none; }
+            [data-mathieu-cambios] details[data-cambio] .flecha { transition: transform 120ms ease; display: inline-block; }
+            [data-mathieu-cambios] details[data-cambio][open] .flecha { transform: rotate(90deg); }
+            [data-mathieu-cambios] details[data-cambio]:hover { border-color: ${MORADO}; }
+          `}</style>
+          {m.ultimos.slice(0, VISIBLES).map((c, i) => (
+            <Cambio key={`${c.en}-${i}`} c={c} />
           ))}
+          {m.ultimos.length > VISIBLES && (
+            <details data-mathieu-mas style={{ marginTop: 2 }}>
+              <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, color: MORADO, padding: "4px 2px" }}>
+                Ver {m.ultimos.length - VISIBLES === 1 ? "el cambio anterior" : `los ${cifra(m.ultimos.length - VISIBLES)} cambios anteriores`}
+              </summary>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                {m.ultimos.slice(VISIBLES).map((c, i) => (
+                  <Cambio key={`${c.en}-mas-${i}`} c={c} />
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       )}
     </section>
+  );
+}
+
+/** Cuántos cambios se ven sin abrir «Ver los anteriores». */
+const VISIBLES = 5;
+
+const UNA_LINEA = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 } as const;
+
+/** Un cambio de respuesta: cerrado, dos renglones; abierto, las dos respuestas enteras. */
+function Cambio({ c }: { c: MetricasMathieu["ultimos"][number] }) {
+  return (
+    <details data-cambio style={{ border: `1px solid ${BORDE}`, borderRadius: 9, padding: "8px 11px" }}>
+      <summary style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: TINTA, minWidth: 0 }}>
+          <span className="flecha" aria-hidden style={{ color: TENUE, fontSize: 10 }}>▶</span>
+          <b style={UNA_LINEA}>{c.situacion}</b>
+          <span style={{ color: SUAVE, whiteSpace: "nowrap" }}>· {c.quien ?? "Equipo"} · {cuando(c.en)}</span>
+          {c.estado === "desactivado" && (
+            <span style={{ fontSize: 10.5, fontWeight: 600, padding: "1px 7px", borderRadius: 9, background: "#EEF0F4", color: "#5B6478", whiteSpace: "nowrap" }}>Desactivado</span>
+          )}
+        </span>
+        <span className="vista-previa" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingLeft: 16, fontSize: 11.5, minWidth: 0 }}>
+          <span style={{ ...UNA_LINEA, color: SUAVE }}>
+            <b style={{ color: AZUL, fontWeight: 600 }}>Antes:</b> {c.textoAgente}
+          </span>
+          <span style={{ ...UNA_LINEA, color: TINTA }}>
+            <b style={{ color: MORADO, fontWeight: 600 }}>Ahora:</b> {c.respuestaDeseada}
+          </span>
+        </span>
+      </summary>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8, marginTop: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <span style={{ fontSize: 10.5, fontWeight: 600, color: SUAVE, letterSpacing: "0.04em" }}>ANTES CONTESTABA</span>
+          <span style={{ padding: "7px 10px", borderRadius: 8, background: AZUL, color: "#fff", fontSize: 12, lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{c.textoAgente}</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <span style={{ fontSize: 10.5, fontWeight: 600, color: MORADO, letterSpacing: "0.04em" }}>AHORA DEBE CONTESTAR</span>
+          <span style={{ padding: "7px 10px", borderRadius: 8, background: MORADO_FONDO, color: TINTA, fontSize: 12, lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{c.respuestaDeseada}</span>
+        </div>
+      </div>
+    </details>
   );
 }
